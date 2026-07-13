@@ -1,0 +1,2635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Ledger One — Prototype</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0B0B0C">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ledger One">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0B0B0C;
+    --panel:#151517;
+    --panel-2:#1D1D20;
+    --paper:#F3F1EA;
+    --brass:#C9A667;
+    --brass-dim:#8D7645;
+    --olive:#8A8578;
+    --good:#5C8A63;
+    --bad:#C15D42;
+    --hair: rgba(243,241,234,0.09);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:#e9e6dd;
+    font-family:'Inter',sans-serif;
+    display:flex;
+    justify-content:center;
+    align-items:flex-start;
+    padding:40px 16px;
+  }
+  .rig{display:flex; flex-direction:column; align-items:center; gap:16px;}
+  .caption{
+    font-size:11px; letter-spacing:0.1em; text-transform:uppercase; color:#7a7566;
+    display:flex; align-items:center; gap:8px;
+  }
+  .caption .dot{width:6px; height:6px; border-radius:50%; background:var(--brass-dim);}
+  .phone{
+    width:360px;
+    height:740px;
+    background:var(--ink);
+    border-radius:40px;
+    padding:14px;
+    box-shadow:0 30px 70px -20px rgba(0,0,0,0.4);
+    position:relative;
+  }
+  .screenwrap{
+    width:100%; height:100%; background:var(--ink); border-radius:28px; overflow:hidden;
+    position:relative; display:flex; flex-direction:column; color:var(--paper);
+  }
+  .notch{
+    position:absolute; top:14px; left:50%; transform:translateX(-50%);
+    width:84px; height:18px; background:var(--ink); border-radius:10px; z-index:20;
+  }
+
+  /* On an actual phone, fill the real screen like an installed app instead of showing a small mockup */
+  @media (max-width: 480px){
+    body{ padding:0; align-items:stretch; background:var(--ink); }
+    .rig{ width:100%; gap:0; }
+    .caption{ display:none; }
+    .phone{
+      width:100%; height:100vh; height:100dvh;
+      border-radius:0; padding:0; box-shadow:none;
+    }
+    .screenwrap{ border-radius:0; }
+    .notch{ display:none; }
+  }
+  .screen{
+    position:absolute; inset:0; display:none; flex-direction:column; background:var(--ink);
+  }
+  .screen.active{display:flex;}
+
+  .topbar{ padding:34px 22px 8px; display:flex; justify-content:space-between; align-items:center; flex-shrink:0;}
+  .back{
+    width:30px; height:30px; border-radius:50%; background:var(--panel); border:1px solid var(--hair);
+    display:flex; align-items:center; justify-content:center; color:var(--paper); font-size:14px; cursor:pointer;
+  }
+  .step{font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--olive);}
+  .content{flex:1; overflow-y:auto; padding:6px 22px 22px;}
+  .content::-webkit-scrollbar{display:none;}
+
+  /* Brand mark */
+  .brandmark{ display:flex; align-items:center; gap:10px; }
+  .brandmark .glyph{
+    width:34px; height:34px; border-radius:9px; background:var(--panel-2); border:1px solid rgba(201,166,103,0.35);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; flex-shrink:0;
+  }
+  .brandmark .glyph span{width:16px; height:2px; background:var(--brass);}
+  .brandmark .glyph span:last-child{width:10px;}
+  .brandmark .word{font-family:'Space Grotesk',sans-serif; font-size:17px; font-weight:500; letter-spacing:0.01em;}
+  .brandmark .word b{color:var(--brass); font-weight:700;}
+
+  /* Landing */
+  .landing-hero{ padding:60px 22px 0; display:flex; flex-direction:column; align-items:center; text-align:center; flex:1; justify-content:center;}
+  .landing-tag{font-size:11px; color:var(--brass); text-transform:uppercase; letter-spacing:0.14em; margin-top:22px;}
+  .landing-title{font-family:'Space Grotesk',sans-serif; font-size:26px; font-weight:500; line-height:1.3; margin-top:10px;}
+  .landing-sub{font-size:12px; color:var(--olive); margin-top:10px; max-width:250px; line-height:1.6;}
+  .landing-actions{ padding:0 22px 34px; display:flex; flex-direction:column; gap:12px;}
+
+  .btn{
+    text-align:center; padding:14px 0; border-radius:12px; font-size:14px; font-weight:500;
+    cursor:pointer; border:1px solid var(--hair); user-select:none;
+  }
+  .btn-primary{background:var(--brass); color:#241C0C; border:none;}
+  .btn-outline{background:transparent; color:var(--paper); border:1px solid rgba(243,241,234,0.18);}
+  .btn:active{opacity:0.85;}
+  .btn-disabled{opacity:0.4; pointer-events:none;}
+
+  .field{margin-bottom:16px;}
+  .field-label{font-size:11px; color:var(--olive); text-transform:uppercase; letter-spacing:0.05em; margin-bottom:7px;}
+  .input{
+    width:100%; background:var(--panel); border:1px solid var(--hair); border-radius:11px;
+    padding:13px 14px; font-size:14px; color:var(--paper); font-family:'Inter',sans-serif; outline:none;
+  }
+  .input:focus{border-color:var(--brass-dim);}
+  .input::placeholder{color:#5b584f;}
+  .hint{font-size:11px; color:var(--olive); margin-top:8px; line-height:1.5;}
+
+  .page-title{font-family:'Space Grotesk',sans-serif; font-size:21px; font-weight:500; margin:10px 0 4px;}
+  .page-sub{font-size:12px; color:var(--olive); margin-bottom:20px; line-height:1.6;}
+
+  /* OTP */
+  .otp-group{display:flex; gap:8px; margin-bottom:8px;}
+  .otp-box{
+    width:44px; height:52px; background:var(--panel); border:1px solid var(--hair); border-radius:10px;
+    text-align:center; font-family:'IBM Plex Mono',monospace; font-size:18px; color:var(--paper); outline:none;
+  }
+  .otp-box:focus{border-color:var(--brass);}
+  .resend{font-size:11px; color:var(--brass); margin-top:8px; cursor:pointer;}
+
+  /* MFA select */
+  .mfa-option{
+    display:flex; align-items:center; gap:13px; background:var(--panel); border:1px solid var(--hair);
+    border-radius:14px; padding:14px; margin-bottom:10px; cursor:pointer;
+  }
+  .mfa-option.selected{border-color:var(--brass-dim); background:rgba(201,166,103,0.06);}
+  .mfa-check{
+    width:20px; height:20px; border-radius:6px; border:1px solid var(--hair); flex-shrink:0;
+    display:flex; align-items:center; justify-content:center; font-size:11px; color:var(--ink);
+  }
+  .mfa-option.selected .mfa-check{background:var(--brass); border-color:var(--brass);}
+  .mfa-icon{font-size:17px; width:22px; text-align:center;}
+  .mfa-name{font-size:13px; font-weight:500;}
+  .mfa-desc{font-size:11px; color:var(--olive); margin-top:2px;}
+
+  .yn-row{display:flex; gap:12px; margin-top:22px;}
+  .yn-btn{flex:1; text-align:center; padding:14px 0; border-radius:12px; border:1px solid var(--hair); font-size:13px; cursor:pointer;}
+  .yn-btn.yes{background:var(--brass); color:#241C0C; border:none;}
+  .yn-btn.no{color:var(--paper);}
+
+  .setup-block{
+    background:var(--panel); border:1px solid var(--hair); border-radius:14px; padding:16px; margin-bottom:14px;
+  }
+  .setup-head{display:flex; align-items:center; gap:9px; margin-bottom:12px;}
+  .setup-head .mfa-icon{color:var(--brass);}
+  .setup-head .t{font-size:13px; font-weight:500;}
+  .pin-group{display:flex; gap:8px;}
+  .pin-box{
+    width:38px; height:46px; background:var(--ink); border:1px solid var(--hair); border-radius:9px;
+    text-align:center; font-family:'IBM Plex Mono',monospace; font-size:16px; color:var(--paper); outline:none;
+  }
+  .face-scan{
+    display:flex; flex-direction:column; align-items:center; gap:10px; padding:14px 0;
+  }
+  .face-ring{
+    width:76px; height:76px; border-radius:50%; border:2px dashed var(--hair);
+    display:flex; align-items:center; justify-content:center; font-size:26px; color:var(--olive);
+    transition:all .3s;
+  }
+  .face-ring.done{border:2px solid var(--good); border-style:solid; color:var(--good);}
+  .face-status{font-size:11px; color:var(--olive);}
+
+  /* Cards add screen */
+  .section-label{
+    font-size:11px; text-transform:uppercase; letter-spacing:0.08em; color:var(--olive);
+    margin:20px 0 10px; display:flex; justify-content:space-between; align-items:center;
+  }
+  .optional-tag{font-size:13px; color:var(--olive); line-height:1;}
+  .section-hint{font-size:11px; color:var(--olive); margin:-4px 0 12px; line-height:1.5;}
+  .sample-banner{
+    background:rgba(138,133,120,0.1); border:1px solid rgba(138,133,120,0.3); border-radius:12px;
+    padding:12px 14px; font-size:12px; color:var(--olive); line-height:1.55; margin-bottom:16px;
+  }
+  .card-slot{
+    background:var(--panel); border:1px solid var(--hair); border-radius:14px; padding:14px; margin-bottom:10px;
+    display:flex; align-items:center; gap:12px;
+  }
+  .card-slot .cnum{font-family:'IBM Plex Mono',monospace; font-size:13px;}
+  .card-slot .cmeta{font-size:11px; color:var(--olive); margin-top:2px;}
+  .card-remove{margin-left:auto; color:var(--bad); font-size:16px; cursor:pointer;}
+  .add-card-btn{
+    display:flex; align-items:center; justify-content:center; gap:8px;
+    border:1px dashed rgba(243,241,234,0.2); border-radius:14px; padding:14px;
+    font-size:12px; color:var(--olive); cursor:pointer; margin-bottom:6px;
+  }
+  .add-card-btn:hover{border-color:var(--brass-dim); color:var(--brass);}
+  .mini-form{ background:var(--panel-2); border:1px solid var(--hair); border-radius:12px; padding:14px; margin-bottom:10px;}
+  .mini-row{display:flex; gap:10px;}
+  .mini-row .field{flex:1;}
+
+  /* Home shell */
+  .home-content{flex:1; overflow-y:auto; padding:0 20px 20px;}
+  .home-content::-webkit-scrollbar{display:none;}
+  .home-top{ padding:30px 20px 12px; display:flex; justify-content:space-between; align-items:center; flex-shrink:0;}
+  .home-greet{font-size:11px; color:var(--olive); text-transform:uppercase; letter-spacing:0.06em;}
+  .home-name{font-family:'Space Grotesk',sans-serif; font-size:18px; font-weight:500; margin-top:2px;}
+  .score-pill{
+    display:flex; align-items:center; gap:8px; cursor:pointer;
+    background:linear-gradient(135deg, var(--panel-2), var(--panel));
+    border:1px solid rgba(201,166,103,0.35); border-radius:20px; padding:6px 10px 6px 8px;
+  }
+  .score-pill:hover{border-color:var(--brass);}
+  .score-chev{color:var(--brass); font-size:13px; opacity:0.8;}
+  .score-tap-hint{font-size:9px; color:var(--olive); white-space:nowrap;}
+
+  .score-factor{
+    background:var(--panel); border:1px solid var(--hair); border-radius:14px; padding:14px; margin-bottom:12px;
+  }
+  .score-factor-top{display:flex; justify-content:space-between; align-items:center;}
+  .score-factor-name{font-size:13px; font-weight:500; color:var(--paper);}
+  .score-factor-desc{font-size:11px; color:var(--olive); margin-top:6px; line-height:1.5;}
+  .score-factor-bar{height:4px; background:var(--hair); border-radius:4px; margin-top:10px; overflow:hidden;}
+  .score-factor-fill{height:100%; background:var(--brass);}
+  .score-factor-weight{font-size:9px; color:var(--olive); text-transform:uppercase; letter-spacing:0.05em; margin-top:7px;}
+
+  .score-eyebrow{font-size:10px; color:var(--brass); text-transform:uppercase; letter-spacing:0.14em;}
+  .score-trend{font-size:12px; color:var(--good); margin-top:6px;}
+
+  .score-range{margin:22px 0 4px;}
+  .score-range-track{height:8px; border-radius:6px; display:flex; overflow:visible; position:relative;}
+  .score-seg{flex:1; height:100%;}
+  .score-range-track .score-seg:first-child{border-radius:6px 0 0 6px;}
+  .score-range-track .score-seg:last-child{border-radius:0 6px 6px 0;}
+  .score-marker{
+    position:absolute; top:-4px; width:16px; height:16px; border-radius:50%;
+    background:var(--paper); border:3px solid var(--ink); transform:translateX(-50%);
+    box-shadow:0 0 0 2px var(--brass);
+  }
+  .score-range-labels{
+    display:flex; justify-content:space-between; margin-top:10px; font-size:9px; color:var(--olive);
+    text-transform:uppercase; letter-spacing:0.05em;
+  }
+  .score-ring{
+    width:24px; height:24px; border-radius:50%; flex-shrink:0;
+    background:conic-gradient(var(--brass) 0deg 305deg, var(--hair) 305deg 360deg);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .score-ring-inner{width:17px; height:17px; border-radius:50%; background:var(--ink);}
+  .score-text{display:flex; flex-direction:column; line-height:1.15;}
+  .score-value{font-family:'IBM Plex Mono',monospace; font-size:13px; color:var(--brass); font-weight:600;}
+  .score-tier{font-size:8px; color:var(--olive); text-transform:uppercase; letter-spacing:0.05em; margin-top:1px;}
+  .panel{display:none;}
+  .panel.active{display:block;}
+
+  .due-card{
+    background:linear-gradient(180deg, var(--panel-2), var(--panel)); border:1px solid var(--hair);
+    border-radius:18px; padding:18px; margin:8px 0 18px;
+  }
+  .due-label{font-size:11px; color:var(--olive); text-transform:uppercase; letter-spacing:0.08em;}
+  .due-amount{font-family:'Space Grotesk',sans-serif; font-size:30px; font-weight:700; margin:6px 0 2px;}
+  .due-sub{font-size:12px; color:var(--olive);}
+
+  .cat-grid{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:8px;}
+  .cat-tile{
+    background:var(--panel); border:1px solid var(--hair); border-radius:16px; padding:16px;
+    cursor:pointer; transition:border-color .15s;
+  }
+  .cat-tile:hover{border-color:var(--brass-dim);}
+  .cat-icon{
+    width:38px; height:38px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:17px; margin-bottom:12px;
+  }
+  .cat-title{font-size:13px; font-weight:500;}
+  .cat-amt{font-family:'IBM Plex Mono',monospace; font-size:15px; color:var(--paper); margin-top:8px;}
+  .cat-sub{font-size:10px; color:var(--olive); margin-top:3px;}
+  .chip-cc{background:#241E14; color:var(--brass);}
+  .chip-util{background:#20281F; color:var(--good);}
+  .chip-loan{background:#241A17; color:var(--bad);}
+  .chip-upi{background:#1E2126; color:#7FA0C4;}
+
+  .list-row{
+    display:flex; align-items:center; gap:12px; padding:13px 2px; border-bottom:1px dashed var(--hair); cursor:pointer;
+  }
+  .list-row:last-child{border-bottom:none;}
+  .list-icon{
+    width:34px; height:34px; border-radius:9px; display:flex; align-items:center; justify-content:center; font-size:15px; flex-shrink:0;
+  }
+  .list-name{font-size:13px; font-weight:500;}
+  .list-meta{font-size:11px; color:var(--olive); margin-top:2px;}
+  .list-right{margin-left:auto; text-align:right;}
+  .list-amt{font-family:'IBM Plex Mono',monospace; font-size:13px;}
+  .list-due{font-size:10px; color:var(--olive); margin-top:2px;}
+  .chev{color:var(--olive); font-size:14px; margin-left:4px;}
+
+  .upi-option{
+    display:flex; align-items:center; gap:14px; background:var(--panel); border:1px solid var(--hair);
+    border-radius:16px; padding:18px; margin-bottom:12px; cursor:pointer;
+  }
+  .upi-option:hover{border-color:var(--brass-dim);}
+  .upi-opt-icon{
+    width:42px; height:42px; border-radius:11px; background:#1E2126; color:#7FA0C4;
+    display:flex; align-items:center; justify-content:center; font-size:19px; flex-shrink:0;
+  }
+  .upi-opt-name{font-size:14px; font-weight:500;}
+  .upi-opt-sub{font-size:11px; color:var(--olive); margin-top:2px;}
+
+  .qr-box{
+    width:220px; height:220px; margin:20px auto; background:var(--panel); border:1px solid var(--hair);
+    border-radius:16px; display:flex; align-items:center; justify-content:center;
+  }
+  .qr-mock{
+    width:170px; height:170px;
+    background-image:
+      repeating-linear-gradient(0deg, var(--paper) 0 6px, transparent 6px 12px),
+      repeating-linear-gradient(90deg, var(--paper) 0 6px, transparent 6px 12px);
+    background-blend-mode:screen; opacity:0.85; border-radius:6px;
+  }
+
+  .amt-display{
+    text-align:center; padding:26px 0 10px;
+  }
+  .amt-currency{font-size:20px; color:var(--olive); vertical-align:top;}
+  .amt-value{font-family:'Space Grotesk',sans-serif; font-size:44px; font-weight:700;}
+
+  .bill-summary{
+    background:var(--panel); border:1px solid var(--hair); border-radius:16px; padding:16px; margin:10px 0 18px;
+  }
+  .bill-row{display:flex; justify-content:space-between; padding:9px 0; border-bottom:1px solid var(--hair); font-size:12px;}
+  .bill-row:last-child{border-bottom:none;}
+  .bill-row .l{color:var(--olive);}
+  .bill-row .v{font-family:'IBM Plex Mono',monospace;}
+  .bill-row .v.hl{color:var(--brass); font-size:14px;}
+
+  .toggle-row{display:flex; gap:10px; margin-bottom:16px;}
+  .toggle-opt{
+    flex:1; text-align:center; padding:10px 0; border-radius:10px; border:1px solid var(--hair);
+    font-size:12px; color:var(--olive); cursor:pointer;
+  }
+  .toggle-opt.active{border-color:var(--brass); color:var(--brass); background:rgba(201,166,103,0.08);}
+
+  .coin-banner{
+    display:flex; align-items:center; gap:10px; margin-top:6px; margin-bottom:16px;
+    background:rgba(201,166,103,0.08); border:1px solid rgba(201,166,103,0.25); border-radius:14px; padding:12px 14px;
+  }
+  .coin-dot{
+    width:24px; height:24px; border-radius:50%; background:var(--brass); flex-shrink:0;
+    display:flex; align-items:center; justify-content:center; font-size:11px; color:#241C0C; font-weight:700;
+  }
+  .coin-text{font-size:11px; color:var(--paper);}
+  .coin-text b{color:var(--brass);}
+
+  .placeholder-note{
+    text-align:center; color:var(--olive); font-size:12px; padding:60px 20px; line-height:1.7;
+  }
+
+  .apply-highlight{
+    display:flex; align-items:center; gap:13px; background:rgba(201,166,103,0.08);
+    border:1px solid rgba(201,166,103,0.35); border-radius:14px; padding:15px; margin-bottom:22px; cursor:pointer;
+  }
+  .apply-highlight:hover{border-color:var(--brass);}
+  .apply-icon{
+    width:34px; height:34px; border-radius:9px; background:var(--brass); color:#241C0C;
+    display:flex; align-items:center; justify-content:center; font-size:18px; font-weight:700; flex-shrink:0;
+  }
+  .apply-title{font-size:13px; font-weight:500; color:var(--brass);}
+  .apply-sub{font-size:11px; color:var(--olive); margin-top:2px;}
+
+  .empty-note{
+    font-size:12px; color:var(--olive); padding:14px 2px; line-height:1.6;
+  }
+
+  .checking-tag{display:inline-flex; align-items:center; gap:5px; color:var(--olive); font-family:'IBM Plex Mono',monospace; font-size:10px;}
+  .checking-tag .pulse{display:inline-block;}
+  .preapproved-tag{color:var(--brass); font-weight:500; font-size:10px;}
+  .preapproved-offer{border-color:var(--brass) !important;}
+  .odds-preapproved{background:rgba(201,166,103,0.22); color:var(--brass); font-weight:600;}
+  .preapproved-banner{
+    background:rgba(201,166,103,0.1); border:1px solid rgba(201,166,103,0.35); border-radius:12px;
+    padding:12px 14px; font-size:12px; color:var(--brass); line-height:1.55; margin-bottom:16px;
+  }
+
+  .home-viewall{font-size:11px; color:var(--brass); cursor:pointer; text-transform:none; letter-spacing:0; font-weight:500;}
+
+  .device-trust-note{
+    display:flex; align-items:center; gap:9px; font-size:12px; color:var(--good);
+    background:rgba(92,138,99,0.1); border:1px solid rgba(92,138,99,0.3); border-radius:12px;
+    padding:11px 14px; margin:14px 0 18px; line-height:1.5;
+  }
+  .device-trust-dot{width:7px; height:7px; border-radius:50%; background:var(--good); flex-shrink:0;}
+
+  .quickpay-tile{
+    display:flex; align-items:center; gap:14px; background:var(--brass); border-radius:16px;
+    padding:16px 18px; margin:10px 0 20px; cursor:pointer;
+  }
+  .quickpay-icon{
+    width:42px; height:42px; border-radius:11px; background:rgba(36,28,12,0.15);
+    display:flex; align-items:center; justify-content:center; font-size:20px; color:#241C0C; flex-shrink:0;
+  }
+  .quickpay-title{font-family:'Space Grotesk',sans-serif; font-size:15px; font-weight:600; color:#241C0C;}
+  .quickpay-sub{font-size:11px; color:rgba(36,28,12,0.7); margin-top:2px;}
+  .quickpay-tile .chev{color:#241C0C; opacity:0.6; margin-left:auto;}
+
+  .upi-card-option{
+    display:flex; align-items:center; gap:12px; background:var(--panel); border:1px solid var(--hair);
+    border-radius:14px; padding:14px; margin-bottom:10px; cursor:pointer;
+  }
+  .upi-card-option.selected{border-color:var(--brass);}
+  .upi-card-radio{
+    width:18px; height:18px; border-radius:50%; border:1px solid var(--hair); flex-shrink:0; margin-left:auto;
+  }
+  .upi-card-option.selected .upi-card-radio{border-color:var(--brass); background:radial-gradient(circle, var(--brass) 0 40%, transparent 42%);}
+
+  .toggle-switch{
+    width:40px; height:22px; border-radius:20px; background:var(--panel-2); border:1px solid var(--hair);
+    position:relative; flex-shrink:0; cursor:pointer; margin-left:auto;
+  }
+  .toggle-switch::after{
+    content:''; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%;
+    background:var(--olive); transition:all .15s;
+  }
+  .toggle-switch.on{background:rgba(201,166,103,0.25); border-color:var(--brass);}
+  .toggle-switch.on::after{left:20px; background:var(--brass);}
+
+  .upi-settings-row{
+    display:flex; align-items:center; gap:12px; background:var(--panel); border:1px solid var(--hair);
+    border-radius:14px; padding:13px 14px; margin-bottom:10px;
+  }
+  .home-app-card{
+    background:var(--panel); border:1px solid rgba(201,166,103,0.3); border-radius:16px; padding:16px; margin:8px 0 20px; cursor:pointer;
+  }
+  .home-app-top{display:flex; justify-content:space-between; align-items:center;}
+  .home-app-name{font-family:'Space Grotesk',sans-serif; font-size:15px; font-weight:500; margin-top:13px;}
+  .home-app-step{font-size:12px; color:var(--olive); margin-top:4px;}
+  .home-app-cta{font-size:11px; color:var(--brass); margin-top:12px; text-align:right;}
+  .home-cards-row{
+    display:flex; align-items:center; gap:12px; background:var(--panel); border:1px solid var(--hair);
+    border-radius:14px; padding:14px; margin-bottom:18px; cursor:pointer;
+  }
+  .home-cards-text{font-size:12px; color:var(--paper);}
+  .home-cards-sub{font-size:11px; color:var(--olive); margin-top:2px;}
+
+  .offer-card{
+    background:var(--panel); border:1px solid var(--hair); border-radius:14px; padding:15px; margin-bottom:12px; cursor:pointer;
+  }
+  .offer-card.selected{border-color:var(--brass);}
+  .offer-top{display:flex; justify-content:space-between; align-items:flex-start;}
+  .offer-name{font-size:14px; font-weight:500;}
+  .offer-meta{font-size:11px; color:var(--olive); margin-top:3px;}
+  .offer-badge{
+    font-size:9px; color:var(--good); background:rgba(92,138,99,0.15); padding:2px 8px; border-radius:20px;
+    font-family:'IBM Plex Mono',monospace;
+  }
+  .offer-radio{
+    width:18px; height:18px; border-radius:50%; border:1px solid var(--hair); flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .offer-card.selected .offer-radio{border-color:var(--brass);}
+  .offer-card.selected .offer-radio::after{content:''; width:9px; height:9px; border-radius:50%; background:var(--brass);}
+
+  .consent-row{
+    display:flex; gap:11px; align-items:flex-start; padding:12px 0; border-bottom:1px solid var(--hair);
+  }
+  .consent-row:last-child{border-bottom:none;}
+  .consent-check{
+    width:19px; height:19px; border-radius:5px; border:1px solid var(--hair); flex-shrink:0; margin-top:1px;
+    display:flex; align-items:center; justify-content:center; font-size:11px; color:var(--ink); cursor:pointer;
+  }
+  .consent-check.checked{background:var(--brass); border-color:var(--brass);}
+  .consent-text{font-size:12px; color:var(--paper); line-height:1.5;}
+
+  /* Redesigned apply-flow intro */
+  .info-step{display:flex; gap:14px; align-items:flex-start; padding:13px 0;}
+  .info-num{
+    width:24px; height:24px; border-radius:50%; background:var(--panel-2); border:1px solid rgba(201,166,103,0.4);
+    color:var(--brass); font-family:'IBM Plex Mono',monospace; font-size:11px; flex-shrink:0; margin-top:1px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .info-title{font-size:13px; font-weight:500; color:var(--paper);}
+  .info-sub{font-size:11px; color:var(--olive); margin-top:3px; line-height:1.5;}
+
+  /* Live eligibility check */
+  .livecheck{
+    display:flex; align-items:center; gap:9px; font-size:11px; color:var(--olive); margin:2px 0 16px;
+  }
+  .pulse{
+    width:7px; height:7px; border-radius:50%; background:var(--good); flex-shrink:0;
+    animation:pulseGlow 1.8s infinite;
+  }
+  @keyframes pulseGlow{
+    0%{box-shadow:0 0 0 0 rgba(92,138,99,0.5);}
+    70%{box-shadow:0 0 0 6px rgba(92,138,99,0);}
+    100%{box-shadow:0 0 0 0 rgba(92,138,99,0);}
+  }
+
+  /* Real bank offer cards */
+  .bank-badge{
+    width:40px; height:28px; border-radius:7px; display:flex; align-items:center; justify-content:center;
+    font-family:'Space Grotesk',sans-serif; font-size:9px; font-weight:700; color:#F3F1EA; letter-spacing:0.02em;
+    flex-shrink:0;
+  }
+  .offer-card2{
+    background:var(--panel); border:1px solid var(--hair); border-radius:15px; padding:15px; margin-bottom:12px; cursor:pointer;
+    transition:border-color .15s;
+  }
+  .offer-card2.selected{border-color:var(--brass);}
+  .offer2-top{display:flex; align-items:center; gap:12px;}
+  .offer2-headtext{flex:1; min-width:0;}
+  .offer2-name{font-size:14px; font-weight:500; color:var(--paper);}
+  .odds-badge{
+    display:inline-block; font-family:'IBM Plex Mono',monospace; font-size:9px; padding:3px 8px; border-radius:20px; margin-top:5px;
+  }
+  .odds-high{background:rgba(92,138,99,0.15); color:var(--good);}
+  .odds-mid{background:rgba(201,166,103,0.15); color:var(--brass);}
+  .odds-low{background:rgba(138,133,120,0.18); color:var(--olive);}
+  .offer2-benefit{font-size:12px; color:var(--olive); margin-top:11px; line-height:1.55;}
+  .offer2-stats{display:flex; gap:26px; margin-top:12px; padding-top:12px; border-top:1px dashed var(--hair);}
+  .stat-label{display:block; font-size:9px; color:var(--olive); text-transform:uppercase; letter-spacing:0.05em;}
+  .stat-val{display:block; font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--paper); margin-top:4px;}
+
+  .review-card-head{display:flex; align-items:center; gap:12px; margin:12px 0 16px;}
+
+  /* Status screen v2 */
+  .status-hero{
+    background:linear-gradient(180deg, var(--panel-2), var(--panel)); border:1px solid var(--hair);
+    border-radius:18px; padding:18px; margin-top:8px;
+  }
+  .status-hero-top{display:flex; justify-content:space-between; align-items:center;}
+  .status-hero-name{font-family:'Space Grotesk',sans-serif; font-size:19px; font-weight:500; margin-top:14px;}
+  .status-hero-id{font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--olive); margin-top:5px;}
+
+  .stepper{display:flex; justify-content:space-between; position:relative; margin:22px 2px 6px;}
+  .stepper-line-bg{position:absolute; top:17px; left:17px; right:17px; height:2px; background:var(--hair); z-index:0;}
+  .stepper-line-fill{position:absolute; top:17px; left:17px; height:2px; background:var(--brass); z-index:1;}
+  .step-node{display:flex; flex-direction:column; align-items:center; gap:8px; position:relative; z-index:2; width:64px;}
+  .step-circle{
+    width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    font-size:13px; flex-shrink:0;
+  }
+  .step-circle.done{background:var(--brass); color:#241C0C;}
+  .step-circle.active{background:var(--panel); border:2px solid var(--brass); color:var(--brass);}
+  .step-circle.pending{background:var(--panel); border:1px solid var(--hair); color:var(--olive);}
+  .step-label{font-size:9px; color:var(--olive); text-align:center; line-height:1.3;}
+  .step-label.active{color:var(--brass); font-weight:500;}
+
+  .step-detail-card{
+    background:var(--panel); border:1px solid rgba(201,166,103,0.3); border-radius:14px; padding:16px; margin-top:22px;
+  }
+  .step-detail-eyebrow{font-size:10px; color:var(--brass); text-transform:uppercase; letter-spacing:0.06em;}
+  .step-detail-title{font-size:14px; font-weight:500; margin-top:6px;}
+  .step-detail-sub{font-size:12px; color:var(--olive); margin-top:5px; line-height:1.55;}
+
+  .log-row{display:flex; justify-content:space-between; padding:9px 0; border-bottom:1px solid var(--hair); font-size:11px;}
+  .log-row:last-child{border-bottom:none;}
+  .log-row .l{color:var(--paper);}
+  .log-row .t{color:var(--olive); font-family:'IBM Plex Mono',monospace;}
+
+  .save-later{
+    text-align:center; font-size:12px; color:var(--olive); margin-top:14px; cursor:pointer;
+    text-decoration:underline; text-decoration-style:dotted; text-underline-offset:3px;
+  }
+  .save-later:hover{color:var(--brass);}
+
+  .draft-banner{
+    display:flex; align-items:center; gap:12px; background:rgba(201,166,103,0.08); border:1px solid rgba(201,166,103,0.3);
+    border-radius:14px; padding:14px; margin-bottom:12px;
+  }
+  .draft-banner .cat-icon{margin-bottom:0;}
+  .draft-title{font-size:13px; font-weight:500; color:var(--brass);}
+  .draft-sub{font-size:11px; color:var(--olive); margin-top:2px;}
+
+  .tabbar{
+    display:flex; border-top:1px solid var(--hair); background:var(--ink); padding:10px 6px 16px; flex-shrink:0;
+  }
+  .tab{
+    flex:1; text-align:center; font-size:10px; color:var(--olive); display:flex; flex-direction:column;
+    align-items:center; gap:5px; cursor:pointer;
+  }
+  .tab .ic{font-size:16px;}
+  .tab.active{color:var(--brass);}
+  .tab-dot{width:4px; height:4px; border-radius:50%; background:currentColor;}
+
+  .success-wrap{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:0 30px; text-align:center;}
+  .success-ring{
+    width:74px; height:74px; border-radius:50%; background:rgba(92,138,99,0.15); border:1px solid var(--good);
+    display:flex; align-items:center; justify-content:center; font-size:28px; color:var(--good); margin-bottom:18px;
+  }
+  .success-title{font-family:'Space Grotesk',sans-serif; font-size:19px; font-weight:500;}
+  .success-sub{font-size:12px; color:var(--olive); margin-top:8px; line-height:1.6;}
+</style>
+</head>
+<body>
+
+<div class="rig">
+  <div class="phone">
+    <div class="screenwrap" id="app">
+      <div class="notch"></div>
+
+      <!-- 1. LANDING -->
+      <div class="screen active" id="scr-landing">
+        <div class="landing-hero">
+          <div class="brandmark">
+            <div class="glyph"><span></span><span></span></div>
+            <div class="word">Ledger <b>One</b></div>
+          </div>
+          <div class="landing-tag">One account, every payment</div>
+          <div class="landing-title">Your cards, bills and loans — in a single ledger</div>
+          <div class="landing-sub">Credit cards, debit cards, utilities and loans, tracked and paid from one place.</div>
+        </div>
+        <div class="landing-actions">
+          <div class="btn btn-primary" onclick="go('scr-signup-details')">Create your account</div>
+        </div>
+      </div>
+
+      <!-- EXISTING USER LOGIN (shown automatically to returning users, not linked from landing) -->
+      <div class="screen" id="scr-login-existing">
+        <div class="content" style="padding-top:40px;">
+          <div class="brandmark" style="margin-bottom:28px;">
+            <div class="glyph"><span></span><span></span></div>
+            <div class="word">Ledger <b>One</b></div>
+          </div>
+          <div class="page-title">Welcome back, AI</div>
+          <div class="page-sub">Log in with your registered mobile number.</div>
+
+          <div class="device-trust-note">
+            <span class="device-trust-dot"></span>
+            This is your verified device — no extra verification needed.
+          </div>
+
+          <div class="field">
+            <div class="field-label">Mobile number</div>
+            <input class="input" placeholder="+91 98765 43210" value="+91 98765 43210">
+          </div>
+          <div class="hint">This device is already recognized, so your mobile number is enough to continue. If you've turned on multi-factor authentication, we'll ask for that next.</div>
+          <div class="btn btn-primary" style="margin-top:12px;" onclick="attemptLogin()">Log in</div>
+          <div class="resend" style="margin-top:16px;" onclick="go('scr-landing')">Not you? Create a new account</div>
+          <div class="resend" style="margin-top:8px;" onclick="go('scr-device-verify')">Demo: try logging in from a different phone</div>
+        </div>
+      </div>
+
+      <!-- LOGIN-TIME MFA VERIFICATION (only shown if the user has MFA enabled) -->
+      <div class="screen" id="scr-login-mfa">
+        <div class="topbar"><div class="back" onclick="go('scr-login-existing')">←</div><div class="step">Verify it's you</div></div>
+        <div class="content">
+          <div class="page-title">One more step</div>
+          <div class="page-sub" id="login-mfa-sub">Confirm using the methods you set up, to finish logging in.</div>
+
+          <div class="setup-block" id="login-verify-password" style="display:none;">
+            <div class="setup-head"><span class="mfa-icon">🔑</span><span class="t">Password</span></div>
+            <div class="field" style="margin-bottom:0;"><div class="field-label">Enter your password</div><input class="input" type="password" id="login-verify-password-input" placeholder="Your password"></div>
+          </div>
+
+          <div class="setup-block" id="login-verify-pin" style="display:none;">
+            <div class="setup-head"><span class="mfa-icon">#️⃣</span><span class="t">PIN</span></div>
+            <div class="field-label">Enter your 4-digit PIN</div>
+            <div class="pin-group">
+              <input class="pin-box" maxlength="1" id="login-verify-pin-1"><input class="pin-box" maxlength="1" id="login-verify-pin-2">
+              <input class="pin-box" maxlength="1" id="login-verify-pin-3"><input class="pin-box" maxlength="1" id="login-verify-pin-4">
+            </div>
+          </div>
+
+          <div class="setup-block" id="login-verify-faceid" style="display:none;">
+            <div class="setup-head"><span class="mfa-icon">🙂</span><span class="t">Face ID</span></div>
+            <div class="face-scan">
+              <div class="face-ring">◎</div>
+              <div class="face-status">Tap to scan your face</div>
+            </div>
+          </div>
+
+          <div class="hint" id="login-mfa-error" style="color:var(--bad); display:none;">Please complete every method above to continue.</div>
+          <div class="btn btn-primary" style="margin-top:16px;" onclick="submitLoginMfa()">Verify & continue</div>
+        </div>
+      </div>
+
+      <!-- NEW / UNRECOGNIZED DEVICE — SIM VERIFICATION REQUIRED -->
+      <div class="screen" id="scr-device-verify">
+        <div class="topbar"><div class="back" onclick="go('scr-login-existing')">←</div><div class="step">New device detected</div></div>
+        <div class="content">
+          <div class="page-title">We don't recognize this device</div>
+          <div class="page-sub">For your security, your mobile number alone can't unlock Ledger One on a device we haven't seen before. We need to confirm you actually have the SIM for +91 98765 43210.</div>
+
+          <div class="field" style="margin-top:6px;">
+            <div class="field-label">Mobile number</div>
+            <input class="input" value="+91 98765 43210">
+          </div>
+
+          <div id="device-verify-otp-slot"></div>
+
+          <div class="btn btn-primary" id="device-verify-btn" style="margin-top:10px;" onclick="sendDeviceVerifyOtp()">Send verification code to this number</div>
+        </div>
+      </div>
+
+      <div class="screen" id="scr-device-trusted">
+        <div class="success-wrap">
+          <div class="success-ring">✓</div>
+          <div class="success-title">Device verified</div>
+          <div class="success-sub">This phone is now your trusted device for Ledger One. Any other device will need to repeat SIM verification before it can log in — your mobile number alone won't be enough.</div>
+          <div class="btn btn-primary" style="margin-top:26px; width:100%;" onclick="go('scr-home')">Continue to Ledger One</div>
+        </div>
+      </div>
+
+      <!-- 2. SIGNUP DETAILS -->
+      <div class="screen" id="scr-signup-details">
+        <div class="topbar"><div class="back" onclick="go('scr-landing')">←</div><div class="step">Step 1 of 5</div></div>
+        <div class="content">
+          <div class="page-title">Create your account</div>
+          <div class="page-sub">We'll send a one-time code to both to verify it's you.</div>
+          <div class="field">
+            <div class="field-label">Mobile number</div>
+            <input class="input" id="in-mobile" placeholder="+91 98765 43210">
+          </div>
+          <div class="field">
+            <div class="field-label">Email address</div>
+            <input class="input" id="in-email" placeholder="priya@email.com">
+          </div>
+          <div class="btn btn-primary" onclick="submitSignup()">Send OTP to both</div>
+        </div>
+      </div>
+
+      <!-- 3. OTP -->
+      <div class="screen" id="scr-otp">
+        <div class="topbar"><div class="back" onclick="go('scr-signup-details')">←</div><div class="step">Step 2 of 5</div></div>
+        <div class="content">
+          <div class="page-title">Verify it's you</div>
+          <div class="page-sub" id="otp-sub">Enter the codes sent to your mobile and email.</div>
+
+          <div class="field-label">Mobile OTP</div>
+          <div class="otp-group">
+            <input class="otp-box" maxlength="1" value="4"><input class="otp-box" maxlength="1" value="2">
+            <input class="otp-box" maxlength="1" value="9"><input class="otp-box" maxlength="1" value="1">
+          </div>
+          <div class="resend">Resend mobile OTP</div>
+
+          <div class="field-label" style="margin-top:20px;">Email OTP</div>
+          <div class="otp-group">
+            <input class="otp-box" maxlength="1" value="7"><input class="otp-box" maxlength="1" value="0">
+            <input class="otp-box" maxlength="1" value="3"><input class="otp-box" maxlength="1" value="5">
+          </div>
+          <div class="resend">Resend email OTP</div>
+
+          <div class="btn btn-primary" style="margin-top:26px;" onclick="go('scr-mfa-ask')">Verify and continue</div>
+        </div>
+      </div>
+
+      <!-- 4. MFA ASK -->
+      <div class="screen" id="scr-mfa-ask">
+        <div class="topbar"><div class="back" onclick="go('scr-otp')">←</div><div class="step">Step 3 of 5</div></div>
+        <div class="content">
+          <div class="page-title">Add extra security?</div>
+          <div class="page-sub">Turn on multi-factor authentication so only you can access your ledger, cards and payments.</div>
+          <div class="hint">You can pick more than one method — each one is checked every time you log in.</div>
+          <div class="yn-row">
+            <div class="yn-btn no" onclick="go('scr-account-ready')">Not now</div>
+            <div class="yn-btn yes" onclick="go('scr-mfa-select')">Yes, enable MFA</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. MFA SELECT -->
+      <div class="screen" id="scr-mfa-select">
+        <div class="topbar"><div class="back" onclick="goMfaSelectBack()">←</div><div class="step" id="mfa-select-step">Step 3 of 5</div></div>
+        <div class="content">
+          <div class="page-title">Choose your methods</div>
+          <div class="page-sub">Select all that you'd like to use. You'll set each one up next.</div>
+
+          <div class="mfa-option" id="opt-password" onclick="toggleMfa('password')">
+            <div class="mfa-check">✓</div>
+            <div class="mfa-icon">🔑</div>
+            <div><div class="mfa-name">Password</div><div class="mfa-desc">A traditional alphanumeric password</div></div>
+          </div>
+          <div class="mfa-option" id="opt-pin" onclick="toggleMfa('pin')">
+            <div class="mfa-check">✓</div>
+            <div class="mfa-icon">#️⃣</div>
+            <div><div class="mfa-name">PIN</div><div class="mfa-desc">A 4-digit code for quick access</div></div>
+          </div>
+          <div class="mfa-option" id="opt-faceid" onclick="toggleMfa('faceid')">
+            <div class="mfa-check">✓</div>
+            <div class="mfa-icon">🙂</div>
+            <div><div class="mfa-name">Face ID</div><div class="mfa-desc">Unlock using your device's camera</div></div>
+          </div>
+
+          <div class="btn btn-primary btn-disabled" id="mfa-select-continue" style="margin-top:8px;" onclick="goSetup()">Continue</div>
+        </div>
+      </div>
+
+      <!-- 6. MFA SETUP -->
+      <div class="screen" id="scr-mfa-setup">
+        <div class="topbar"><div class="back" onclick="go('scr-mfa-select')">←</div><div class="step" id="mfa-setup-step">Step 4 of 5</div></div>
+        <div class="content">
+          <div class="page-title">Set up your methods</div>
+          <div class="page-sub">Fill in the details for each method you selected.</div>
+
+          <div class="setup-block" id="setup-password" style="display:none;">
+            <div class="setup-head"><span class="mfa-icon">🔑</span><span class="t">Password</span></div>
+            <div class="field"><div class="field-label">Create password</div><input class="input" type="password" placeholder="At least 8 characters"></div>
+            <div class="field" style="margin-bottom:0;"><div class="field-label">Confirm password</div><input class="input" type="password" placeholder="Re-enter password"></div>
+          </div>
+
+          <div class="setup-block" id="setup-pin" style="display:none;">
+            <div class="setup-head"><span class="mfa-icon">#️⃣</span><span class="t">PIN</span></div>
+            <div class="field-label">Create a 4-digit PIN</div>
+            <div class="pin-group"><input class="pin-box" maxlength="1"><input class="pin-box" maxlength="1"><input class="pin-box" maxlength="1"><input class="pin-box" maxlength="1"></div>
+          </div>
+
+          <div class="setup-block" id="setup-faceid" style="display:none;">
+            <div class="setup-head"><span class="mfa-icon">🙂</span><span class="t">Face ID</span></div>
+            <div class="face-scan">
+              <div class="face-ring" id="face-ring">◎</div>
+              <div class="face-status" id="face-status">Tap to scan your face</div>
+            </div>
+          </div>
+
+          <div class="btn btn-primary" style="margin-top:8px;" onclick="completeMfaSetup()">Save and continue</div>
+        </div>
+      </div>
+
+      <!-- 6b. ACCOUNT READY (separates auth from card-linking) -->
+      <div class="screen" id="scr-account-ready">
+        <div class="success-wrap">
+          <div class="success-ring">🔒</div>
+          <div class="success-title">Your account is secured</div>
+          <div class="success-sub">Your login and security preferences are saved. Adding cards is a separate, optional step — do it now or anytime later from Account.</div>
+          <div class="btn btn-primary" style="margin-top:26px; width:100%;" onclick="go('scr-add-cards')">Add my cards</div>
+          <div class="resend" style="margin-top:16px;" onclick="accountCreated=true; go('scr-home')">Skip for now</div>
+        </div>
+      </div>
+
+      <!-- 7. ADD CARDS -->
+      <div class="screen" id="scr-add-cards">
+        <div class="topbar"><div class="back" onclick="go('scr-account-ready')">←</div><div class="step">Cards</div></div>
+        <div class="content">
+          <div class="brandmark" style="margin:6px 0 16px;">
+            <div class="glyph" style="width:30px;height:30px;"><span style="width:14px;"></span><span></span></div>
+            <div class="word" style="font-size:14px;">Link your cards</div>
+          </div>
+          <div class="page-title">Add your cards</div>
+          <div class="page-sub">Add as many as you like now, or skip and add them anytime later from Account.</div>
+
+          <div class="section-label"><span>Credit cards</span></div>
+          <div class="section-hint">You can add these later too — nothing here is required.</div>
+          <div id="credit-list"></div>
+          <div class="add-card-btn" onclick="addCard('credit')">+ Add a credit card</div>
+
+          <div class="section-label"><span>Debit cards</span></div>
+          <div class="section-hint">You can add these later too — nothing here is required.</div>
+          <div id="debit-list"></div>
+          <div class="add-card-btn" onclick="addCard('debit')">+ Add a debit card</div>
+
+          <div class="btn btn-primary" style="margin-top:16px;" onclick="accountCreated=true; go('scr-home')">Continue to Ledger One</div>
+        </div>
+      </div>
+
+      <!-- 8. HOME -->
+      <div class="screen" id="scr-home">
+        <div class="home-top">
+          <div>
+            <div class="home-greet" id="home-greet">Good evening</div>
+            <div class="home-name">AI</div>
+          </div>
+          <div style="display:flex; flex-direction:column; align-items:flex-end; gap:5px;">
+            <div class="score-pill" onclick="go('scr-score-detail')">
+              <div class="score-ring"><div class="score-ring-inner"></div></div>
+              <div class="score-text"><span class="score-value">847</span><span class="score-tier">Excellent</span></div>
+              <div class="score-chev">›</div>
+            </div>
+            <div class="score-tap-hint">Tap to see how it's calculated</div>
+          </div>
+        </div>
+        <div class="home-content">
+
+          <!-- HOME PANEL (default) -->
+          <div class="panel active" id="panel-home">
+            <div class="quickpay-tile" onclick="goUpiScan('home')">
+              <div class="quickpay-icon">▦</div>
+              <div class="quickpay-text">
+                <div class="quickpay-title">Scan & Pay</div>
+                <div class="quickpay-sub">Fastest way to pay anyone, anywhere</div>
+              </div>
+              <div class="chev">›</div>
+            </div>
+
+            <div id="home-application-slot"></div>
+            <div id="home-preapproved-slot"></div>
+            <div id="sample-banner-home"></div>
+
+            <div class="section-label"><span>Due this week</span><span class="home-viewall" onclick="showPanel('payments')">View all ›</span></div>
+            <div class="list-row" onclick="go('scr-pay-cc')">
+              <div class="list-icon chip-cc">💳</div>
+              <div><div class="list-name">Credit card bill</div><div class="list-meta" id="home-cc-meta">2 bills · due in 5 days</div></div>
+              <div class="list-right"><div class="list-amt" id="home-cc-amt">₹20,540</div></div>
+              <div class="chev">›</div>
+            </div>
+            <div class="list-row" onclick="go('scr-pay-loan')">
+              <div class="list-icon chip-loan">🏦</div>
+              <div><div class="list-name">Home loan EMI</div><div class="list-meta">Due in 3 days</div></div>
+              <div class="list-right"><div class="list-amt">₹24,600</div></div>
+              <div class="chev">›</div>
+            </div>
+
+            <div class="section-label"><span>Your cards</span><span class="home-viewall" onclick="showPanel('cards')">View all ›</span></div>
+            <div id="home-cards-summary"></div>
+
+            <div class="section-label"><span>Recent activity</span></div>
+            <div class="list-row">
+              <div class="list-icon chip-util">⚡</div>
+              <div><div class="list-name">BESCOM electricity</div><div class="list-meta">Paid yesterday</div></div>
+              <div class="list-right"><div class="list-amt">₹2,040</div></div>
+            </div>
+            <div class="list-row">
+              <div class="list-icon chip-cc">💳</div>
+              <div><div class="list-name">HDFC credit card</div><div class="list-meta">Paid 3 days ago</div></div>
+              <div class="list-right"><div class="list-amt">₹8,400</div></div>
+            </div>
+          </div>
+
+          <!-- PAYMENTS PANEL -->
+          <div class="panel" id="panel-payments">
+            <div id="sample-banner-payments"></div>
+            <div class="section-label" style="margin-top:14px;"><span>Pay</span></div>
+            <div class="cat-grid">
+              <div class="cat-tile" onclick="go('scr-pay-cc')">
+                <div class="cat-icon chip-cc">💳</div>
+                <div class="cat-title">Credit card bill</div>
+                <div class="cat-amt" id="payments-cc-amt">₹20,540</div>
+                <div class="cat-sub" id="payments-cc-sub">2 bills · due in 5 days</div>
+              </div>
+              <div class="cat-tile" onclick="go('scr-pay-utility')">
+                <div class="cat-icon chip-util">🏠</div>
+                <div class="cat-title">Utility payment</div>
+                <div class="cat-amt">₹2,040</div>
+                <div class="cat-sub">Electricity · due in 4 days</div>
+              </div>
+              <div class="cat-tile" onclick="go('scr-pay-loan')">
+                <div class="cat-icon chip-loan">🏦</div>
+                <div class="cat-title">Loan payment</div>
+                <div class="cat-amt">₹24,600</div>
+                <div class="cat-sub">Home loan EMI · due in 3 days</div>
+              </div>
+              <div class="cat-tile" onclick="go('scr-pay-upi')">
+                <div class="cat-icon chip-upi">⚡</div>
+                <div class="cat-title">UPI payment</div>
+                <div class="cat-sub">Scan, phone or bank</div>
+              </div>
+            </div>
+
+            <div class="section-label"><span>Recent</span></div>
+            <div class="list-row">
+              <div class="list-icon chip-util">⚡</div>
+              <div><div class="list-name">BESCOM electricity</div><div class="list-meta">Paid yesterday</div></div>
+              <div class="list-right"><div class="list-amt">₹2,040</div></div>
+            </div>
+            <div class="list-row">
+              <div class="list-icon chip-cc">💳</div>
+              <div><div class="list-name">HDFC credit card</div><div class="list-meta">Paid 3 days ago</div></div>
+              <div class="list-right"><div class="list-amt">₹8,400</div></div>
+            </div>
+          </div>
+
+          <!-- CARDS PANEL -->
+          <div class="panel" id="panel-cards">
+            <div class="section-label" style="margin-top:14px;"><span>Credit cards</span></div>
+            <div id="credit-list-tab"></div>
+            <div class="add-card-btn" onclick="addCard('credit','credit-list-tab')">+ Add an existing credit card</div>
+
+            <div id="preapproved-tile-slot"></div>
+            <div class="apply-highlight" id="apply-tile" onclick="goApply('cards')">
+              <div class="apply-icon" id="apply-tile-icon">+</div>
+              <div>
+                <div class="apply-title" id="apply-tile-title">Apply for a new credit card</div>
+                <div class="apply-sub" id="apply-tile-sub">Pre-filled from your profile · decision in minutes</div>
+              </div>
+              <div class="chev">›</div>
+            </div>
+
+            <div class="section-label"><span>Debit cards</span></div>
+            <div id="debit-list-tab"></div>
+            <div class="add-card-btn" onclick="addCard('debit','debit-list-tab')">+ Add a debit card</div>
+          </div>
+          <!-- REWARDS PANEL -->
+          <div class="panel" id="panel-rewards">
+            <div class="placeholder-note">Rewards section — coins earned across every payment type.<br><br>Coming in the next build.</div>
+          </div>
+          <!-- ACCOUNT PANEL -->
+          <div class="panel" id="panel-account">
+            <div class="section-label" style="margin-top:14px;"><span>Security</span></div>
+            <div class="list-row" onclick="openMfaFromAccount()">
+              <div class="list-icon chip-upi">🛡</div>
+              <div><div class="list-name" id="account-mfa-title">Multi-factor authentication</div><div class="list-meta" id="account-mfa-sub">Off · add a password, PIN or Face ID</div></div>
+              <div class="chev">›</div>
+            </div>
+            <div class="device-trust-note">
+              <span class="device-trust-dot"></span>
+              This phone is your trusted device — verified via SIM OTP at signup
+            </div>
+            <div class="placeholder-note" style="padding:10px 0 20px;">More account and profile settings coming in the next build.</div>
+            <div class="list-row" onclick="logOut()">
+              <div class="list-icon" style="background:rgba(193,93,66,0.12); color:var(--bad);">⎋</div>
+              <div><div class="list-name">Log out</div><div class="list-meta">You'll be asked to log in next time</div></div>
+              <div class="chev">›</div>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="tabbar">
+          <div class="tab active" id="tab-home" onclick="showPanel('home')"><span class="ic">🏠</span>Home<div class="tab-dot"></div></div>
+          <div class="tab" id="tab-payments" onclick="showPanel('payments')"><span class="ic">💸</span>Payments</div>
+          <div class="tab" id="tab-cards" onclick="showPanel('cards')"><span class="ic">💳</span>Cards</div>
+          <div class="tab" id="tab-rewards" onclick="showPanel('rewards')"><span class="ic">🏅</span>Rewards</div>
+          <div class="tab" id="tab-account" onclick="showPanel('account')"><span class="ic">👤</span>Account</div>
+        </div>
+      </div>
+
+      <!-- SCORE EXPLAINER -->
+      <div class="screen" id="scr-score-detail">
+        <div class="topbar"><div class="back" onclick="go('scr-home')">←</div><div class="step">Score breakdown</div></div>
+        <div class="content">
+          <div style="text-align:center; margin-top:6px;">
+            <div class="score-eyebrow">LEDGER SCORE</div>
+            <div class="reward-ring" style="margin:10px 0 14px;"><div class="reward-ring-inner">
+              <div class="reward-total">847</div>
+              <div class="reward-label">out of 900</div>
+            </div></div>
+            <div class="page-title" style="text-align:center;">Excellent</div>
+            <div class="score-trend">▲ +12 points since last month</div>
+          </div>
+
+          <div class="score-range">
+            <div class="score-range-track">
+              <div class="score-seg" style="background:var(--bad);"></div>
+              <div class="score-seg" style="background:#8a6a3d;"></div>
+              <div class="score-seg" style="background:var(--brass);"></div>
+              <div class="score-seg" style="background:var(--good);"></div>
+              <div class="score-marker" style="left:91%;"></div>
+            </div>
+            <div class="score-range-labels">
+              <span>Poor</span><span>Fair</span><span>Good</span><span>Excellent</span>
+            </div>
+          </div>
+
+          <div class="page-sub" style="text-align:center; margin-top:16px;">Recalculated monthly using everything tracked in your Ledger One account.</div>
+
+          <div class="section-label" style="margin-top:18px;"><span>What makes up your score</span></div>
+
+          <div class="score-factor">
+            <div class="score-factor-top">
+              <div class="score-factor-name">On-time payment history</div>
+              <span class="odds-badge odds-high">Excellent</span>
+            </div>
+            <div class="score-factor-desc">18 months without a missed payment across credit cards, utilities and loans.</div>
+            <div class="score-factor-bar"><div class="score-factor-fill" style="width:92%;"></div></div>
+            <div class="score-factor-weight">40% of your score</div>
+          </div>
+
+          <div class="score-factor">
+            <div class="score-factor-top">
+              <div class="score-factor-name">Credit utilization</div>
+              <span class="odds-badge odds-mid">Good</span>
+            </div>
+            <div class="score-factor-desc">You're using about 32% of your total available credit limit across cards.</div>
+            <div class="score-factor-bar"><div class="score-factor-fill" style="width:68%;"></div></div>
+            <div class="score-factor-weight">25% of your score</div>
+          </div>
+
+          <div class="score-factor">
+            <div class="score-factor-top">
+              <div class="score-factor-name">Length of relationship</div>
+              <span class="odds-badge odds-high">Excellent</span>
+            </div>
+            <div class="score-factor-desc">18 months of consistent activity on Ledger One.</div>
+            <div class="score-factor-bar"><div class="score-factor-fill" style="width:88%;"></div></div>
+            <div class="score-factor-weight">15% of your score</div>
+          </div>
+
+          <div class="score-factor">
+            <div class="score-factor-top">
+              <div class="score-factor-name">Payment diversity</div>
+              <span class="odds-badge odds-high">Excellent</span>
+            </div>
+            <div class="score-factor-desc">Active across 4 categories: credit cards, utilities, loans and UPI.</div>
+            <div class="score-factor-bar"><div class="score-factor-fill" style="width:90%;"></div></div>
+            <div class="score-factor-weight">10% of your score</div>
+          </div>
+
+          <div class="score-factor" style="margin-bottom:8px;">
+            <div class="score-factor-top">
+              <div class="score-factor-name">Recent applications</div>
+              <span class="odds-badge odds-mid">Good</span>
+            </div>
+            <div class="score-factor-desc">1 new credit card application in the last 6 months.</div>
+            <div class="score-factor-bar"><div class="score-factor-fill" style="width:70%;"></div></div>
+            <div class="score-factor-weight">10% of your score</div>
+          </div>
+
+          <div class="coin-banner" style="margin-top:6px;">
+            <div class="coin-dot">i</div>
+            <div class="coin-text">Paying every linked bill on time is the single biggest lever for improving your score.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CREDIT CARD BILL PAY -->
+      <div class="screen" id="scr-pay-cc">
+        <div class="topbar"><div class="back" onclick="go('scr-home')">←</div><div class="step">Credit card bill</div></div>
+        <div class="content">
+          <div id="sample-banner-ccbill"></div>
+          <div id="cc-bill-list"></div>
+        </div>
+      </div>
+
+      <div class="screen" id="scr-cc-detail">
+        <div class="topbar"><div class="back" onclick="go('scr-pay-cc')">←</div><div class="step" id="cc-detail-step">HDFC Regalia •• 4471</div></div>
+        <div class="content">
+          <div class="bill-summary">
+            <div class="bill-row"><div class="l">Total bill amount</div><div class="v hl" id="cc-detail-total">₹18,240</div></div>
+            <div class="bill-row"><div class="l">Minimum amount due</div><div class="v" id="cc-detail-min">₹1,824</div></div>
+            <div class="bill-row"><div class="l">Statement date</div><div class="v">05 Jul 2026</div></div>
+            <div class="bill-row"><div class="l">Due date</div><div class="v" id="cc-detail-due">20 Jul 2026</div></div>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-opt active">Total amount</div>
+            <div class="toggle-opt">Minimum due</div>
+            <div class="toggle-opt">Custom</div>
+          </div>
+          <div class="coin-banner"><div class="coin-dot">₡</div><div class="coin-text">Pay the full amount and earn <b id="cc-detail-coins">+180 coins</b></div></div>
+          <div class="btn btn-primary" id="cc-detail-pay-btn" onclick="pay('cc')">Pay ₹18,240</div>
+        </div>
+      </div>
+
+      <!-- UTILITY -->
+      <div class="screen" id="scr-pay-utility">
+        <div class="topbar"><div class="back" onclick="go('scr-home')">←</div><div class="step">Utility payment</div></div>
+        <div class="content">
+          <div class="list-row" onclick="go('scr-utility-pay')"><div class="list-icon chip-util">⚡</div><div><div class="list-name">Electricity</div><div class="list-meta">BESCOM · linked</div></div><div class="chev">›</div></div>
+          <div class="list-row" onclick="go('scr-utility-pay')"><div class="list-icon chip-util">💧</div><div><div class="list-name">Water</div><div class="list-meta">BWSSB</div></div><div class="chev">›</div></div>
+          <div class="list-row" onclick="go('scr-utility-pay')"><div class="list-icon chip-util">🔥</div><div><div class="list-name">Piped gas</div><div class="list-meta">Bangalore Gas</div></div><div class="chev">›</div></div>
+          <div class="list-row" onclick="go('scr-utility-pay')"><div class="list-icon chip-util">🛢</div><div><div class="list-name">LPG cylinder booking</div><div class="list-meta">Indane</div></div><div class="chev">›</div></div>
+          <div class="list-row" onclick="go('scr-utility-pay')"><div class="list-icon chip-util">📶</div><div><div class="list-name">Broadband / WiFi</div><div class="list-meta">ACT Fibernet</div></div><div class="chev">›</div></div>
+          <div class="list-row" onclick="go('scr-utility-pay')"><div class="list-icon chip-util">📺</div><div><div class="list-name">DTH / cable TV</div><div class="list-meta">Tata Play</div></div><div class="chev">›</div></div>
+          <div class="list-row" onclick="go('scr-utility-pay')"><div class="list-icon chip-util">📱</div><div><div class="list-name">Mobile postpaid</div><div class="list-meta">Airtel</div></div><div class="chev">›</div></div>
+          <div class="list-row" onclick="go('scr-utility-pay')"><div class="list-icon chip-util">☎️</div><div><div class="list-name">Landline</div><div class="list-meta">BSNL</div></div><div class="chev">›</div></div>
+          <div class="list-row" onclick="go('scr-utility-pay')"><div class="list-icon chip-util">🏢</div><div><div class="list-name">Housing society maintenance</div><div class="list-meta">Not linked</div></div><div class="chev">›</div></div>
+          <div class="list-row" onclick="go('scr-utility-pay')"><div class="list-icon chip-util">🧾</div><div><div class="list-name">Municipal tax</div><div class="list-meta">Not linked</div></div><div class="chev">›</div></div>
+        </div>
+      </div>
+
+      <div class="screen" id="scr-utility-pay">
+        <div class="topbar"><div class="back" onclick="go('scr-pay-utility')">←</div><div class="step">Electricity — BESCOM</div></div>
+        <div class="content">
+          <div class="field"><div class="field-label">Consumer number</div><input class="input" value="9876 5432 10"></div>
+          <div class="bill-summary">
+            <div class="bill-row"><div class="l">Bill amount</div><div class="v hl">₹2,040</div></div>
+            <div class="bill-row"><div class="l">Billing period</div><div class="v">Jun 2026</div></div>
+            <div class="bill-row"><div class="l">Due date</div><div class="v">16 Jul 2026</div></div>
+          </div>
+          <div class="coin-banner"><div class="coin-dot">₡</div><div class="coin-text">Earn <b>+20 coins</b> on this payment</div></div>
+          <div class="btn btn-primary" onclick="pay('utility')">Pay ₹2,040</div>
+        </div>
+      </div>
+
+      <!-- LOAN -->
+      <div class="screen" id="scr-pay-loan">
+        <div class="topbar"><div class="back" onclick="go('scr-home')">←</div><div class="step">Loan payment</div></div>
+        <div class="content">
+          <div id="loan-list"></div>
+          <div class="add-card-btn" onclick="openLoanForm()">+ Link another loan</div>
+        </div>
+      </div>
+
+      <div class="screen" id="scr-loan-detail">
+        <div class="topbar"><div class="back" onclick="go('scr-pay-loan')">←</div><div class="step" id="loan-detail-step">Home loan — HDFC</div></div>
+        <div class="content">
+          <div class="bill-summary">
+            <div class="bill-row"><div class="l">EMI amount</div><div class="v hl" id="loan-detail-emi">₹24,600</div></div>
+            <div class="bill-row"><div class="l">Lender</div><div class="v" id="loan-detail-bank">HDFC Bank</div></div>
+            <div class="bill-row"><div class="l">Loan account</div><div class="v" id="loan-detail-account">•• 8821</div></div>
+            <div class="bill-row"><div class="l">Due date</div><div class="v" id="loan-detail-due">15 Jul 2026</div></div>
+          </div>
+          <div class="coin-banner"><div class="coin-dot">₡</div><div class="coin-text">On-time EMIs improve your <b>Score</b> over time</div></div>
+          <div class="btn btn-primary" id="loan-detail-pay-btn" onclick="pay('loan')">Pay ₹24,600</div>
+        </div>
+      </div>
+
+      <!-- UPI -->
+      <div class="screen" id="scr-pay-upi">
+        <div class="topbar"><div class="back" onclick="go('scr-home')">←</div><div class="step">UPI payment</div></div>
+        <div class="content">
+          <div class="upi-option" onclick="goUpiScan('menu')">
+            <div class="upi-opt-icon">▦</div>
+            <div><div class="upi-opt-name">Scan QR code</div><div class="upi-opt-sub">Use your camera to scan and pay</div></div>
+            <div class="chev">›</div>
+          </div>
+          <div class="upi-option" onclick="go('scr-upi-phone')">
+            <div class="upi-opt-icon">📞</div>
+            <div><div class="upi-opt-name">Pay to phone number</div><div class="upi-opt-sub">Send money using a mobile number</div></div>
+            <div class="chev">›</div>
+          </div>
+          <div class="upi-option" onclick="go('scr-upi-bank')">
+            <div class="upi-opt-icon">🏦</div>
+            <div><div class="upi-opt-name">Pay via bank details</div><div class="upi-opt-sub">Account number and IFSC code</div></div>
+            <div class="chev">›</div>
+          </div>
+          <div class="upi-option" onclick="openUpiSettings()">
+            <div class="upi-opt-icon">⚙️</div>
+            <div><div class="upi-opt-name">Manage UPI settings</div><div class="upi-opt-sub">Enable or disable cards · set or reset PIN</div></div>
+            <div class="chev">›</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="screen" id="scr-upi-settings">
+        <div class="topbar"><div class="back" onclick="go('scr-pay-upi')">←</div><div class="step">UPI settings</div></div>
+        <div class="content">
+          <div class="section-label" style="margin-top:6px;"><span>Cards enabled for UPI</span></div>
+          <div id="upi-settings-cards"></div>
+          <div class="hint">Only enabled cards will show up when paying via Scan & Pay, phone number or bank transfer.</div>
+
+          <div class="section-label" style="margin-top:20px;"><span>Security</span></div>
+          <div class="list-row" onclick="openPinSettings()">
+            <div class="list-icon chip-upi">#️⃣</div>
+            <div><div class="list-name" id="upi-pin-row-title">Set UPI PIN</div><div class="list-meta" id="upi-pin-row-sub">Required before making any UPI payment</div></div>
+            <div class="chev">›</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="screen" id="scr-upi-scan">
+        <div class="topbar"><div class="back" onclick="goUpiScanBack()">←</div><div class="step">Scan QR code</div></div>
+        <div class="content">
+          <div class="qr-box"><div class="qr-mock"></div></div>
+          <div class="hint" style="text-align:center;">Point your camera at any UPI QR code to pay instantly.</div>
+          <div class="btn btn-primary" style="margin-top:20px;" onclick="go('scr-upi-amount')">Simulate scan — Aarav's Store</div>
+        </div>
+      </div>
+
+      <div class="screen" id="scr-upi-phone">
+        <div class="topbar"><div class="back" onclick="go('scr-pay-upi')">←</div><div class="step">Pay to phone number</div></div>
+        <div class="content">
+          <div class="field"><div class="field-label">Recipient's mobile number</div><input class="input" placeholder="+91 90000 00000"></div>
+          <div class="hint">We'll verify the name linked to this number before you pay.</div>
+          <div class="btn btn-primary" style="margin-top:16px;" onclick="go('scr-upi-amount')">Continue</div>
+        </div>
+      </div>
+
+      <div class="screen" id="scr-upi-bank">
+        <div class="topbar"><div class="back" onclick="go('scr-pay-upi')">←</div><div class="step">Pay via bank details</div></div>
+        <div class="content">
+          <div class="field"><div class="field-label">Account number</div><input class="input" placeholder="Enter account number"></div>
+          <div class="field"><div class="field-label">Confirm account number</div><input class="input" placeholder="Re-enter account number"></div>
+          <div class="field"><div class="field-label">IFSC code</div><input class="input" placeholder="e.g. HDFC0001234"></div>
+          <div class="btn btn-primary" onclick="go('scr-upi-amount')">Continue</div>
+        </div>
+      </div>
+
+      <div class="screen" id="scr-upi-amount">
+        <div class="topbar"><div class="back" onclick="go('scr-pay-upi')">←</div><div class="step">Enter amount</div></div>
+        <div class="content">
+          <div class="amt-display"><span class="amt-currency">₹</span><span class="amt-value">1,500</span></div>
+          <div class="hint" style="text-align:center; margin-bottom:20px;">Paying Aarav's Store</div>
+          <div class="btn btn-primary" onclick="goUpiCardSelect()">Continue</div>
+        </div>
+      </div>
+
+      <div class="screen" id="scr-upi-select-card">
+        <div class="topbar"><div class="back" onclick="go('scr-upi-amount')">←</div><div class="step">Choose a card</div></div>
+        <div class="content">
+          <div class="page-title">Pay with</div>
+          <div class="page-sub">Paying ₹1,500 to Aarav's Store</div>
+          <div id="upi-card-options"></div>
+          <div class="btn btn-primary btn-disabled" id="upi-card-continue" style="margin-top:8px;" onclick="afterUpiCardSelected()">Continue</div>
+        </div>
+      </div>
+
+      <div class="screen" id="scr-upi-set-pin">
+        <div class="topbar"><div class="back" onclick="goUpiPinBack()">←</div><div class="step" id="upi-set-pin-step">Set UPI PIN</div></div>
+        <div class="content">
+          <div class="page-title" id="upi-set-pin-title">Set your UPI PIN</div>
+          <div class="page-sub" id="upi-set-pin-sub">You'll need this every time you pay with UPI. Choose 4 digits you'll remember.</div>
+
+          <div class="setup-block">
+            <div class="field-label">New PIN</div>
+            <div class="pin-group">
+              <input class="pin-box" maxlength="1" id="setpin-1"><input class="pin-box" maxlength="1" id="setpin-2">
+              <input class="pin-box" maxlength="1" id="setpin-3"><input class="pin-box" maxlength="1" id="setpin-4">
+            </div>
+
+            <div class="field-label" style="margin-top:18px;">Confirm PIN</div>
+            <div class="pin-group">
+              <input class="pin-box" maxlength="1" id="setpin-c1"><input class="pin-box" maxlength="1" id="setpin-c2">
+              <input class="pin-box" maxlength="1" id="setpin-c3"><input class="pin-box" maxlength="1" id="setpin-c4">
+            </div>
+          </div>
+          <div class="hint" id="upi-set-pin-error" style="color:var(--bad); display:none;">PINs don't match — try again.</div>
+
+          <div class="btn btn-primary" style="margin-top:20px;" onclick="submitSetUpiPin()">Set PIN</div>
+        </div>
+      </div>
+
+      <div class="screen" id="scr-upi-enter-pin">
+        <div class="topbar"><div class="back" onclick="go('scr-upi-select-card')">←</div><div class="step">Enter UPI PIN</div></div>
+        <div class="content">
+          <div class="page-title">Enter your UPI PIN</div>
+          <div class="page-sub" id="upi-enter-pin-sub">Paying via card ending 4471</div>
+
+          <div class="setup-block">
+            <div class="field-label">Enter PIN</div>
+            <div class="pin-group">
+              <input class="pin-box" maxlength="1" id="enterpin-1"><input class="pin-box" maxlength="1" id="enterpin-2">
+              <input class="pin-box" maxlength="1" id="enterpin-3"><input class="pin-box" maxlength="1" id="enterpin-4">
+            </div>
+          </div>
+          <div class="hint" id="upi-enter-pin-error" style="color:var(--bad); display:none;">Incorrect PIN — try again.</div>
+
+          <div class="btn btn-primary" style="margin-top:20px;" onclick="submitEnterUpiPin()">Continue</div>
+        </div>
+      </div>
+
+      <div class="screen" id="scr-upi-confirm">
+        <div class="topbar"><div class="back" onclick="go('scr-upi-select-card')">←</div><div class="step">Confirm payment</div></div>
+        <div class="content">
+          <div class="bill-summary" style="margin-top:10px;">
+            <div class="bill-row"><div class="l">Paying</div><div class="v hl" id="confirm-payee">Aarav's Store</div></div>
+            <div class="bill-row"><div class="l">Amount</div><div class="v hl" id="confirm-amount">₹1,500</div></div>
+            <div class="bill-row"><div class="l">Paying via</div><div class="v" id="confirm-card">HDFC Bank •• 4471</div></div>
+          </div>
+          <div class="hint">Once confirmed, this payment cannot be reversed from within the app.</div>
+          <div class="btn btn-primary" style="margin-top:16px;" onclick="pay('upi')">Confirm & Pay ₹1,500</div>
+        </div>
+      </div>
+
+      <!-- APPLY FOR NEW CREDIT CARD -->
+      <div class="screen" id="scr-apply-start">
+        <div class="topbar"><div class="back" onclick="goBackToApplyOrigin()">←</div><div class="step">New card application</div></div>
+        <div class="content">
+          <div class="page-title">Apply for a credit card</div>
+          <div class="page-sub">We'll use your Ledger One profile to pre-fill most of this, then check live eligibility across partner banks. Takes about 3 minutes.</div>
+
+          <div id="preapproved-start-note"></div>
+
+          <div class="info-step">
+            <div class="info-num">1</div>
+            <div><div class="info-title">Confirm your personal details</div><div class="info-sub">Pulled from your profile — just review and edit if needed</div></div>
+          </div>
+          <div class="info-step">
+            <div class="info-num">2</div>
+            <div><div class="info-title">Share income and employment details</div><div class="info-sub">Salaried or self-employed, whichever applies to you</div></div>
+          </div>
+          <div class="info-step">
+            <div class="info-num">3</div>
+            <div><div class="info-title">See real-time eligible cards</div><div class="info-sub">Checked live against partner banks, with approval odds shown upfront</div></div>
+          </div>
+          <div class="info-step">
+            <div class="info-num">4</div>
+            <div><div class="info-title">Review, consent and submit</div><div class="info-sub">One screen, one submit — no extra bank redirects</div></div>
+          </div>
+
+          <div class="hint">This is a soft check and will not affect your credit score until you accept a final offer.</div>
+          <div class="btn btn-primary" style="margin-top:10px;" onclick="go('scr-apply-kyc')">Start application</div>
+          <div class="save-later" onclick="saveForLater('scr-apply-start')">Save now, submit later</div>
+        </div>
+      </div>
+
+      <div class="screen" id="scr-apply-kyc">
+        <div class="topbar"><div class="back" onclick="go('scr-apply-start')">←</div><div class="step">Step 1 of 4</div></div>
+        <div class="content">
+          <div class="page-title">Confirm your details</div>
+          <div class="page-sub">Pulled from your Ledger One profile — edit anything that's changed.</div>
+
+          <div class="field"><div class="field-label">Full name</div><input class="input" value="AI"></div>
+          <div class="field"><div class="field-label">Date of birth</div><input class="input" value="14/03/1997"></div>
+          <div class="field"><div class="field-label">PAN</div><input class="input" value="XXXXX4471X"></div>
+          <div class="field"><div class="field-label">Mobile number</div><input class="input" value="+91 98765 43210"></div>
+          <div class="field"><div class="field-label">Email address</div><input class="input" value="priya@email.com"></div>
+          <div class="field" style="margin-bottom:6px;"><div class="field-label">Address</div><input class="input" value="Whitefield, Bengaluru — 560066"></div>
+
+          <div class="btn btn-primary" style="margin-top:14px;" onclick="go('scr-apply-income')">Continue</div>
+          <div class="save-later" onclick="saveForLater('scr-apply-kyc')">Save now, submit later</div>
+        </div>
+      </div>
+
+      <div class="screen" id="scr-apply-income">
+        <div class="topbar"><div class="back" onclick="go('scr-apply-kyc')">←</div><div class="step">Step 2 of 4</div></div>
+        <div class="content">
+          <div class="page-title">Income & employment</div>
+          <div class="page-sub">Used only to check eligibility and set a starting limit.</div>
+
+          <div class="field">
+            <div class="field-label">Employment type</div>
+            <div class="toggle-row">
+              <div class="toggle-opt active" id="emp-salaried" onclick="setEmployment('salaried')">Salaried</div>
+              <div class="toggle-opt" id="emp-self" onclick="setEmployment('self')">Self-employed</div>
+            </div>
+          </div>
+
+          <div id="fields-salaried">
+            <div class="field"><div class="field-label">Company name</div><input class="input" placeholder="e.g. Acme Technologies"></div>
+            <div class="field"><div class="field-label">Designation</div><input class="input" placeholder="e.g. Senior Product Manager"></div>
+            <div class="field"><div class="field-label">Monthly in-hand salary</div><input class="input" placeholder="e.g. ₹1,85,000"></div>
+          </div>
+
+          <div id="fields-self" style="display:none;">
+            <div class="field"><div class="field-label">Business name</div><input class="input" placeholder="e.g. Nair Design Studio"></div>
+            <div class="field"><div class="field-label">Nature of business</div><input class="input" placeholder="e.g. Interior design services"></div>
+            <div class="field"><div class="field-label">Years in operation</div><input class="input" placeholder="e.g. 4 years"></div>
+            <div class="field"><div class="field-label">Annual turnover (per ITR)</div><input class="input" placeholder="e.g. ₹28,00,000"></div>
+            <div class="field"><div class="field-label">GSTIN (if applicable)</div><input class="input" placeholder="e.g. 29ABCDE1234F1Z5"></div>
+          </div>
+
+          <div class="field" style="margin-bottom:6px;"><div class="field-label">Existing EMI obligations (if any)</div><input class="input" placeholder="e.g. ₹24,600 / month"></div>
+
+          <div class="btn btn-primary" style="margin-top:14px;" onclick="document.getElementById('offers-step-label').textContent='Step 3 of 4'; refreshOffersScreen(); go('scr-apply-offers')">Check eligible cards</div>
+          <div class="save-later" onclick="saveForLater('scr-apply-income')">Save now, submit later</div>
+        </div>
+      </div>
+
+      <div class="screen" id="scr-apply-offers">
+        <div class="topbar"><div class="back" onclick="goOffersBack()">←</div><div class="step" id="offers-step-label">Step 3 of 4</div></div>
+        <div class="content">
+          <div class="page-title">You're eligible for these</div>
+          <div class="livecheck"><span class="pulse"></span>Checked live against 5 partner banks · updated just now</div>
+
+          <div class="offer-card2 selected" onclick="selectOffer(this)"
+               data-bank="ICICI" data-color="#C1580E" data-card="ICICI Amazon Pay Card"
+               data-fee="₹0 · lifetime free" data-limit="Up to ₹1,50,000"
+               data-benefit="Up to 5% back on Amazon for Prime members, 2% on 100+ partner merchants" data-odds="95">
+            <div class="offer2-top">
+              <div class="bank-badge" style="background:#C1580E">ICICI</div>
+              <div class="offer2-headtext">
+                <div class="offer2-name">Amazon Pay Card</div>
+                <span class="odds-badge odds-high">95% approval odds</span>
+              </div>
+              <div class="offer-radio"></div>
+            </div>
+            <div class="offer2-benefit">Up to 5% back on Amazon for Prime members, 2% on 100+ partner merchants</div>
+            <div class="offer2-stats">
+              <div><span class="stat-label">Annual fee</span><span class="stat-val">₹0 lifetime free</span></div>
+              <div><span class="stat-label">Eligible limit</span><span class="stat-val">Up to ₹1,50,000</span></div>
+            </div>
+          </div>
+
+          <div class="offer-card2" onclick="selectOffer(this)"
+               data-bank="SBI" data-color="#1B3A6B" data-card="SBI Cashback Card"
+               data-fee="₹999 + GST" data-limit="Up to ₹1,00,000"
+               data-benefit="5% cashback on all online spends, no merchant restrictions" data-odds="88">
+            <div class="offer2-top">
+              <div class="bank-badge" style="background:#1B3A6B">SBI</div>
+              <div class="offer2-headtext">
+                <div class="offer2-name">Cashback Card</div>
+                <span class="odds-badge odds-high">88% approval odds</span>
+              </div>
+              <div class="offer-radio"></div>
+            </div>
+            <div class="offer2-benefit">5% cashback on all online spends, no merchant restrictions</div>
+            <div class="offer2-stats">
+              <div><span class="stat-label">Annual fee</span><span class="stat-val">₹999 + GST</span></div>
+              <div><span class="stat-label">Eligible limit</span><span class="stat-val">Up to ₹1,00,000</span></div>
+            </div>
+          </div>
+
+          <div class="offer-card2" onclick="selectOffer(this)"
+               data-bank="HDFC" data-color="#1E4B8F" data-card="HDFC Millennia"
+               data-fee="₹1,000 + GST (waived on ₹1L spend/yr)" data-limit="Up to ₹2,00,000"
+               data-benefit="5% cashback on Amazon, Flipkart & Swiggy, 1% on other spends" data-odds="82">
+            <div class="offer2-top">
+              <div class="bank-badge" style="background:#1E4B8F">HDFC</div>
+              <div class="offer2-headtext">
+                <div class="offer2-name">Millennia</div>
+                <span class="odds-badge odds-high">82% approval odds</span>
+              </div>
+              <div class="offer-radio"></div>
+            </div>
+            <div class="offer2-benefit">5% cashback on Amazon, Flipkart & Swiggy, 1% on other spends</div>
+            <div class="offer2-stats">
+              <div><span class="stat-label">Annual fee</span><span class="stat-val">₹1,000 + GST*</span></div>
+              <div><span class="stat-label">Eligible limit</span><span class="stat-val">Up to ₹2,00,000</span></div>
+            </div>
+          </div>
+
+          <div class="offer-card2" onclick="selectOffer(this)"
+               data-bank="IDFC" data-color="#0E6E5E" data-card="IDFC FIRST Select"
+               data-fee="₹0 · lifetime free" data-limit="Up to ₹2,50,000"
+               data-benefit="10x reward points on top 2 spend categories each month" data-odds="65">
+            <div class="offer2-top">
+              <div class="bank-badge" style="background:#0E6E5E">IDFC</div>
+              <div class="offer2-headtext">
+                <div class="offer2-name">FIRST Select</div>
+                <span class="odds-badge odds-mid">65% approval odds</span>
+              </div>
+              <div class="offer-radio"></div>
+            </div>
+            <div class="offer2-benefit">10x reward points on top 2 spend categories each month</div>
+            <div class="offer2-stats">
+              <div><span class="stat-label">Annual fee</span><span class="stat-val">₹0 lifetime free</span></div>
+              <div><span class="stat-label">Eligible limit</span><span class="stat-val">Up to ₹2,50,000</span></div>
+            </div>
+          </div>
+
+          <div class="offer-card2" onclick="selectOffer(this)"
+               data-bank="AXIS" data-color="#7A1F3D" data-card="Axis Magnus"
+               data-fee="₹12,500 + GST" data-limit="Up to ₹5,00,000"
+               data-benefit="Complimentary airport lounge access, 12 visits a year" data-odds="48">
+            <div class="offer2-top">
+              <div class="bank-badge" style="background:#7A1F3D">AXIS</div>
+              <div class="offer2-headtext">
+                <div class="offer2-name">Magnus</div>
+                <span class="odds-badge odds-low">48% approval odds</span>
+              </div>
+              <div class="offer-radio"></div>
+            </div>
+            <div class="offer2-benefit">Complimentary airport lounge access, 12 visits a year</div>
+            <div class="offer2-stats">
+              <div><span class="stat-label">Annual fee</span><span class="stat-val">₹12,500 + GST</span></div>
+              <div><span class="stat-label">Eligible limit</span><span class="stat-val">Up to ₹5,00,000</span></div>
+            </div>
+          </div>
+
+          <div class="btn btn-primary" style="margin-top:8px;" onclick="goReview()">Continue with selected card</div>
+          <div class="save-later" onclick="saveForLater('scr-apply-offers')">Save now, submit later</div>
+        </div>
+      </div>
+
+      <div class="screen" id="scr-apply-review">
+        <div class="topbar"><div class="back" onclick="go('scr-apply-offers')">←</div><div class="step">Step 4 of 4</div></div>
+        <div class="content">
+          <div class="page-title">Review and submit</div>
+
+          <div class="review-card-head">
+            <div class="bank-badge" id="review-bank-badge" style="width:44px;height:32px;font-size:11px;">ICICI</div>
+            <div>
+              <div class="offer2-name" id="review-card-name" style="font-size:15px;">Amazon Pay Card</div>
+              <div class="cat-sub">Selected card</div>
+            </div>
+          </div>
+
+          <div id="review-preapproved-note"></div>
+
+          <div class="bill-summary">
+            <div class="bill-row"><div class="l">Eligible limit</div><div class="v hl" id="review-limit">Up to ₹1,50,000</div></div>
+            <div class="bill-row"><div class="l">Annual fee</div><div class="v" id="review-fee">₹0 lifetime free</div></div>
+            <div class="bill-row"><div class="l">Delivery address</div><div class="v">Whitefield, Bengaluru</div></div>
+          </div>
+
+          <div class="setup-block" style="margin-top:4px;">
+            <div class="consent-row">
+              <div class="consent-check checked" id="consent-1" onclick="toggleConsent('consent-1')">✓</div>
+              <div class="consent-text">I authorise Ledger One to fetch my credit bureau report to process this application.</div>
+            </div>
+            <div class="consent-row">
+              <div class="consent-check checked" id="consent-2" onclick="toggleConsent('consent-2')">✓</div>
+              <div class="consent-text">I agree to the card's terms & conditions and Most Important Terms and Conditions (MITC).</div>
+            </div>
+          </div>
+
+          <div class="btn btn-primary" id="submit-app-btn" style="margin-top:6px;" onclick="submitApplication()">Submit application</div>
+          <div class="save-later" onclick="saveForLater('scr-apply-review')">Save now, submit later</div>
+        </div>
+      </div>
+
+      <div class="screen" id="scr-apply-status">
+        <div class="topbar"><div class="back" onclick="goBackToApplyOrigin()">←</div><div class="step">Application status</div></div>
+        <div class="content">
+          <div class="status-hero" id="status-hero">
+            <div class="status-hero-top">
+              <div class="bank-badge" id="status-bank-badge" style="background:#C1580E;">ICICI</div>
+              <span class="odds-badge odds-high" id="status-eta-badge">ETA 3–5 days</span>
+            </div>
+            <div class="status-hero-name" id="status-card-name">Amazon Pay Card</div>
+            <div class="status-hero-id">Application <span id="status-appid">LN482913</span></div>
+          </div>
+
+          <div id="status-preapproved-banner" style="margin-top:14px;"></div>
+
+          <div class="progress-track" style="margin-top:14px;"><div class="progress-fill" id="status-progress-fill" style="width:45%;"></div></div>
+          <div class="hint" id="status-progress-hint" style="margin-top:0; margin-bottom:6px;">2 of 4 steps complete</div>
+
+          <div class="stepper">
+            <div class="stepper-line-bg"></div>
+            <div class="stepper-line-fill" id="stepper-fill" style="width:55%;"></div>
+            <div class="step-node">
+              <div class="step-circle done">✓</div>
+              <div class="step-label">Submitted</div>
+            </div>
+            <div class="step-node">
+              <div class="step-circle done">✓</div>
+              <div class="step-label">Verified</div>
+            </div>
+            <div class="step-node">
+              <div class="step-circle active" id="step-circle-3">🏦</div>
+              <div class="step-label active" id="step-label-3">Bank review</div>
+            </div>
+            <div class="step-node">
+              <div class="step-circle pending" id="step-circle-4">4</div>
+              <div class="step-label" id="step-label-4">Dispatched</div>
+            </div>
+          </div>
+
+          <div class="step-detail-card">
+            <div class="step-detail-eyebrow">Current step</div>
+            <div class="step-detail-title" id="step-detail-title">Issuer bank approval</div>
+            <div class="step-detail-sub" id="step-detail-sub">In progress · usually under 24 hours. We'll notify you the moment there's an update — no need to check back.</div>
+          </div>
+
+          <div class="section-label"><span>Activity log</span></div>
+          <div class="log-row"><div class="l">Application submitted</div><div class="t">Just now</div></div>
+          <div class="log-row"><div class="l">Identity & income verified</div><div class="t">Instant</div></div>
+          <div class="log-row"><div class="l">Issuer bank approval</div><div class="t" id="log-approval-time">In progress</div></div>
+          <div class="log-row"><div class="l">Card dispatched</div><div class="t" id="log-dispatch-time">Pending</div></div>
+
+          <div class="coin-banner" style="margin-top:18px;">
+            <div class="coin-dot">i</div>
+            <div class="coin-text">You'll get a push notification the moment the bank makes a decision — no need to check back.</div>
+          </div>
+
+          <div class="btn btn-primary" id="apply-status-back-btn" style="margin-top:6px;" onclick="goBackToApplyOrigin()">Back to Cards</div>
+        </div>
+      </div>
+
+      <!-- SUCCESS -->
+      <div class="screen" id="scr-success">
+
+        <div class="success-wrap">
+          <div class="success-ring">✓</div>
+          <div class="success-title">Payment successful</div>
+          <div class="success-sub" id="success-sub">Your payment has been processed.</div>
+          <div class="btn btn-primary" style="margin-top:26px; width:100%;" onclick="go('scr-home')">Back to Payments</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+  <div class="caption"><span class="dot"></span>Ledger One — clickable prototype</div>
+</div>
+
+<script>
+  // Auto-advance between OTP/PIN boxes as digits are typed, and move back on backspace.
+  // Applies to every .otp-box / .pin-box group in the app, including ones created dynamically later.
+  document.addEventListener('input', function(e){
+    if(e.target.matches('.otp-box, .pin-box')){
+      if(e.target.value.length > 0){
+        let next = e.target.nextElementSibling;
+        while(next && next.tagName !== 'INPUT') next = next.nextElementSibling;
+        if(next) next.focus();
+      }
+    }
+  });
+  document.addEventListener('keydown', function(e){
+    if(e.target.matches('.otp-box, .pin-box') && e.key === 'Backspace' && e.target.value === ''){
+      let prev = e.target.previousElementSibling;
+      while(prev && prev.tagName !== 'INPUT') prev = prev.previousElementSibling;
+      if(prev) prev.focus();
+    }
+  });
+
+  let accountCreated = false;
+
+  function logOut(){
+    accountCreated = true;
+    go('scr-login-existing');
+    showPanel('home');
+  }
+
+  // ---- Login-time MFA enforcement ----
+  // Mobile number + trusted device identifies the user. Any MFA methods they configured
+  // (password / PIN / Face ID) are asked for here — this is the only place PIN is ever asked.
+  function attemptLogin(){
+    if(selectedMfa.size === 0){
+      go('scr-home');
+      return;
+    }
+    ['password','pin','faceid'].forEach(k => {
+      const block = document.getElementById('login-verify-' + k);
+      block.style.display = selectedMfa.has(k) ? 'block' : 'none';
+    });
+    if(selectedMfa.has('password')) document.getElementById('login-verify-password-input').value = '';
+    if(selectedMfa.has('pin')) ['1','2','3','4'].forEach(n => { document.getElementById('login-verify-pin-' + n).value = ''; });
+    if(selectedMfa.has('faceid')){
+      const ring = document.querySelector('#login-verify-faceid .face-ring');
+      const status = document.querySelector('#login-verify-faceid .face-status');
+      ring.classList.remove('done'); ring.textContent = '◎';
+      status.textContent = 'Tap to scan your face';
+    }
+    const methods = Array.from(selectedMfa).map(k => ({ password: 'your password', pin: 'your PIN', faceid: 'Face ID' }[k])).join(', ');
+    document.getElementById('login-mfa-sub').textContent = `Confirm with ${methods} to finish logging in.`;
+    document.getElementById('login-mfa-error').style.display = 'none';
+    go('scr-login-mfa');
+  }
+
+  function submitLoginMfa(){
+    let ok = true;
+    if(selectedMfa.has('password')){
+      if(!document.getElementById('login-verify-password-input').value.trim()) ok = false;
+    }
+    if(selectedMfa.has('pin')){
+      const pin = ['1','2','3','4'].map(n => document.getElementById('login-verify-pin-' + n).value || '').join('');
+      if(pin.length < 4) ok = false;
+    }
+    if(selectedMfa.has('faceid')){
+      if(!document.querySelector('#login-verify-faceid .face-ring').classList.contains('done')) ok = false;
+    }
+    if(!ok){
+      document.getElementById('login-mfa-error').style.display = 'block';
+      return;
+    }
+    go('scr-home');
+  }
+
+  // ---- Device / SIM binding simulation ----
+  function sendDeviceVerifyOtp(){
+    const slot = document.getElementById('device-verify-otp-slot');
+    slot.innerHTML = `
+      <div class="setup-block">
+        <div class="field-label">Enter the code sent to +91 98765 43210</div>
+        <div class="otp-group">
+          <input class="otp-box" maxlength="1" id="devverify-1"><input class="otp-box" maxlength="1" id="devverify-2">
+          <input class="otp-box" maxlength="1" id="devverify-3"><input class="otp-box" maxlength="1" id="devverify-4">
+        </div>
+        <div class="resend">Resend code</div>
+      </div>`;
+    const btn = document.getElementById('device-verify-btn');
+    btn.textContent = 'Verify and trust this device';
+    btn.setAttribute('onclick', 'verifyDeviceOtp()');
+  }
+
+  function verifyDeviceOtp(){
+    const otp = ['1','2','3','4'].map(n => document.getElementById('devverify-' + n).value || '').join('');
+    if(otp.length < 4){ return; }
+    go('scr-device-trusted');
+  }
+
+  const selectedMfa = new Set();
+  let cardSeq = 0;
+  const cardState = { credit: [], debit: [] };
+
+  function go(id){
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    document.getElementById('app').scrollTop = 0;
+  }
+
+  function submitSignup(){
+    go('scr-otp');
+  }
+
+  function toggleMfa(key){
+    const el = document.getElementById('opt-' + key);
+    if(selectedMfa.has(key)){ selectedMfa.delete(key); el.classList.remove('selected'); }
+    else { selectedMfa.add(key); el.classList.add('selected'); }
+    const cont = document.getElementById('mfa-select-continue');
+    if(selectedMfa.size > 0) cont.classList.remove('btn-disabled');
+    else cont.classList.add('btn-disabled');
+  }
+
+  function goSetup(){
+    if(selectedMfa.size === 0) return;
+    ['password','pin','faceid'].forEach(k => {
+      document.getElementById('setup-' + k).style.display = selectedMfa.has(k) ? 'block' : 'none';
+    });
+    go('scr-mfa-setup');
+  }
+
+  document.addEventListener('click', function(e){
+    const ring = e.target.closest('.face-ring');
+    if(!ring) return;
+    ring.classList.add('done');
+    ring.textContent = '✓';
+    const status = ring.parentElement.querySelector('.face-status');
+    if(status) status.textContent = 'Face ID captured';
+  });
+
+  // ---- MFA management from Account (for users who skipped it at signup) ----
+  let mfaContext = 'onboarding';
+  const mfaLabels = { password: 'Password', pin: 'PIN', faceid: 'Face ID' };
+
+  function openMfaFromAccount(){
+    mfaContext = 'account';
+    document.getElementById('mfa-select-step').textContent = 'Multi-factor authentication';
+    document.getElementById('mfa-setup-step').textContent = 'Set up methods';
+    ['password','pin','faceid'].forEach(k => {
+      document.getElementById('opt-' + k).classList.toggle('selected', selectedMfa.has(k));
+    });
+    document.getElementById('mfa-select-continue').classList.toggle('btn-disabled', selectedMfa.size === 0);
+    go('scr-mfa-select');
+  }
+
+  function goMfaSelectBack(){
+    if(mfaContext === 'account'){ go('scr-home'); showPanel('account'); }
+    else { go('scr-mfa-ask'); }
+  }
+
+  function completeMfaSetup(){
+    renderAccountMfaRow();
+    if(mfaContext === 'account'){
+      go('scr-home');
+      showPanel('account');
+    } else {
+      go('scr-account-ready');
+    }
+  }
+
+  function renderAccountMfaRow(){
+    const title = document.getElementById('account-mfa-title');
+    const sub = document.getElementById('account-mfa-sub');
+    if(!title) return;
+    if(selectedMfa.size === 0){
+      title.textContent = 'Multi-factor authentication';
+      sub.textContent = 'Off · add a password, PIN or Face ID';
+    } else {
+      const methods = Array.from(selectedMfa).map(k => mfaLabels[k]).join(', ');
+      title.textContent = 'Multi-factor authentication';
+      sub.textContent = `On · ${methods}`;
+    }
+  }
+
+  // ---- Bank pre-approval simulation ----
+  const preApprovedCatalog = { 'ICICI Bank': true, 'HDFC Bank': true, 'IDFC FIRST Bank': true };
+  const BANK_CODE_TO_FULL = { ICICI: 'ICICI Bank', HDFC: 'HDFC Bank', SBI: 'SBI', IDFC: 'IDFC FIRST Bank', AXIS: 'Axis Bank' };
+  const BANK_OPTIONS = ['HDFC Bank', 'ICICI Bank', 'SBI', 'Axis Bank', 'IDFC FIRST Bank', 'Kotak Mahindra Bank'];
+
+  function getPreApprovedBanks(){
+    const banks = new Set();
+    ['credit', 'debit'].forEach(type => {
+      cardState[type].forEach(c => { if(c.preApproved) banks.add(c.bank); });
+    });
+    return Array.from(banks);
+  }
+
+  function runPreApprovalCheck(type, id){
+    setTimeout(() => {
+      const card = cardState[type].find(c => c.id === id);
+      if(!card) return;
+      card.checking = false;
+      card.preApproved = !!preApprovedCatalog[card.bank];
+      renderCards();
+      updateApplyTile();
+      refreshApplyStartNote();
+      renderHomePreapprovedBanner();
+    }, 900);
+  }
+
+  // ---- Card add / delete, synced across onboarding screen and Cards tab ----
+  const pendingCardData = {};
+
+  function addCard(type, containerId){
+    const container = document.getElementById(containerId || (type + '-list'));
+    const uid = 'card-form-' + (++cardSeq);
+    const bankOptionsHtml = BANK_OPTIONS.map(b => `<option value="${b}">${b}</option>`).join('');
+
+    const form = document.createElement('div');
+    form.className = 'mini-form';
+    form.id = uid;
+    form.innerHTML = `
+      <div class="field"><div class="field-label">Issuing bank</div>
+        <select class="input" id="${uid}-bank">${bankOptionsHtml}</select>
+      </div>
+      <div class="field"><div class="field-label">Card number</div><input class="input" placeholder="•••• •••• •••• ••••"></div>
+      <div class="mini-row">
+        <div class="field"><div class="field-label">Expiry</div><input class="input" placeholder="MM/YY"></div>
+        <div class="field"><div class="field-label">CVV</div><input class="input" placeholder="•••" type="password"></div>
+      </div>
+      <div class="btn btn-primary" style="margin-top:2px;" onclick="requestCardOtp('${uid}','${type}')">Send OTP & continue</div>
+    `;
+    container.appendChild(form);
+  }
+
+  function requestCardOtp(uid, type){
+    const form = document.getElementById(uid);
+    const bank = document.getElementById(uid + '-bank').value;
+    const inputs = form.querySelectorAll('input');
+    const last4 = (inputs[0].value || '0000').slice(-4).padStart(4, '0');
+    pendingCardData[uid] = { bank, last4 };
+
+    form.innerHTML = `
+      <div class="field-label">Verify with OTP</div>
+      <div class="hint" style="margin-top:0; margin-bottom:10px;">Enter the code sent to your registered mobile to confirm this card.</div>
+      <div class="otp-group">
+        <input class="otp-box" maxlength="1" id="${uid}-otp1"><input class="otp-box" maxlength="1" id="${uid}-otp2">
+        <input class="otp-box" maxlength="1" id="${uid}-otp3"><input class="otp-box" maxlength="1" id="${uid}-otp4">
+      </div>
+      <div class="resend">Resend OTP</div>
+      <div class="btn btn-primary" style="margin-top:14px;" onclick="confirmCard('${uid}','${type}')">Verify & add card</div>
+    `;
+  }
+
+  function confirmCard(uid, type){
+    const form = document.getElementById(uid);
+    const otp = ['1','2','3','4'].map(n => document.getElementById(uid + '-otp' + n).value || '').join('');
+    if(otp.length < 4){ return; }
+    const data = pendingCardData[uid];
+    delete pendingCardData[uid];
+    form.remove();
+    const id = ++cardSeq;
+    cardState[type].push({ id, last4: data.last4, bank: data.bank, checking: true, preApproved: false, upiEnabled: true });
+    renderCards();
+    runPreApprovalCheck(type, id);
+  }
+
+  function deleteCard(type, id){
+    cardState[type] = cardState[type].filter(c => c.id !== id);
+    renderCards();
+    updateApplyTile();
+    refreshApplyStartNote();
+    renderHomePreapprovedBanner();
+  }
+
+  function renderCards(){
+    const targets = {
+      credit: ['credit-list', 'credit-list-tab'],
+      debit: ['debit-list', 'debit-list-tab']
+    };
+    ['credit', 'debit'].forEach(type => {
+      targets[type].forEach(containerId => {
+        const container = document.getElementById(containerId);
+        if(!container) return;
+        const isTab = containerId.endsWith('-tab');
+        if(cardState[type].length === 0){
+          container.innerHTML = isTab
+            ? `<div class="empty-note">No ${type} cards linked yet.</div>`
+            : '';
+          return;
+        }
+        container.innerHTML = cardState[type].map(c => {
+          let statusLine = c.bank;
+          if(c.checking) statusLine += ` · <span class="checking-tag"><span class="pulse" style="width:5px;height:5px;"></span>Checking with ${c.bank} for offers…</span>`;
+          else if(c.preApproved) statusLine += ` · <span class="preapproved-tag">Pre-approved offer available</span>`;
+          if(c.upiEnabled === false) statusLine += ` · <span style="color:var(--olive);">UPI disabled</span>`;
+          return `
+          <div class="card-slot">
+            <div class="cat-icon ${type === 'credit' ? 'chip-cc' : 'chip-upi'}" style="margin-bottom:0;">${type === 'credit' ? '💳' : '🏧'}</div>
+            <div><div class="cnum">•••• •••• •••• ${c.last4}</div><div class="cmeta">${statusLine}</div></div>
+            <div class="card-remove" onclick="deleteCard('${type}', ${c.id})">×</div>
+          </div>
+        `;
+        }).join('');
+      });
+    });
+    renderHomeCardsSummary();
+    renderCreditBillFeature();
+  }
+
+  // ---- Credit card bill feature: sample data until real cards are added, then recalculates ----
+  function hasAnyCards(){
+    return cardState.credit.length > 0 || cardState.debit.length > 0;
+  }
+
+  function addDaysLabel(n){
+    const d = new Date();
+    d.setDate(d.getDate() + n);
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return `${String(d.getDate()).padStart(2, '0')} ${months[d.getMonth()]} ${d.getFullYear()}`;
+  }
+
+  function sampleCreditCardBills(){
+    return [
+      { name: 'HDFC Regalia', last4: '4471', total: 18240, min: 1824, dueDays: 5, coins: 180 },
+      { name: 'SBI SimplySAVE', last4: '9082', total: 2300, min: 230, dueDays: 9, coins: 25 }
+    ].map(c => ({ ...c, dueLabel: `Due in ${c.dueDays} day${c.dueDays === 1 ? '' : 's'}`, due: addDaysLabel(c.dueDays) }));
+  }
+
+  function realCreditCardBills(){
+    return cardState.credit.map(c => {
+      const seed = parseInt(c.last4, 10) || (c.id * 137);
+      const total = 1200 + (seed % 20000);
+      const min = Math.round((total * 0.1) / 10) * 10;
+      const dueDays = 3 + (c.id % 10);
+      const coins = Math.round(total / 100);
+      return {
+        name: c.bank, last4: c.last4, total, min, dueDays, coins,
+        dueLabel: `Due in ${dueDays} day${dueDays === 1 ? '' : 's'}`, due: addDaysLabel(dueDays)
+      };
+    });
+  }
+
+  let ccBillCards = [];
+
+  function renderCreditBillFeature(){
+    const anyReal = hasAnyCards();
+    ccBillCards = cardState.credit.length > 0 ? realCreditCardBills() : sampleCreditCardBills();
+
+    const list = document.getElementById('cc-bill-list');
+    if(list){
+      list.innerHTML = ccBillCards.map((c, i) => `
+        <div class="list-row" onclick="openCcDetail(${i})">
+          <div class="list-icon chip-cc">💳</div>
+          <div><div class="list-name">${c.name} •• ${c.last4}</div><div class="list-meta">Statement generated</div></div>
+          <div class="list-right"><div class="list-amt">₹${c.total.toLocaleString('en-IN')}</div><div class="list-due">${c.dueLabel}</div></div>
+          <div class="chev">›</div>
+        </div>
+      `).join('');
+    }
+
+    const sampleNote = "You haven't added any cards yet, so we're showing sample bills here to help you explore this feature. Add a real card and these numbers recalculate automatically.";
+    const ccBillBanner = document.getElementById('sample-banner-ccbill');
+    if(ccBillBanner) ccBillBanner.innerHTML = anyReal ? '' : `<div class="sample-banner">${sampleNote}</div>`;
+    const paymentsBanner = document.getElementById('sample-banner-payments');
+    if(paymentsBanner) paymentsBanner.innerHTML = anyReal ? '' : `<div class="sample-banner">You haven't added any cards yet — everything below is sample data so you can explore every feature. Add a card from the Cards tab and it all recalculates.</div>`;
+    const homeBanner = document.getElementById('sample-banner-home');
+    if(homeBanner) homeBanner.innerHTML = anyReal ? '' : `<div class="sample-banner">You haven't added any cards yet — the numbers below are sample data so you can explore every feature. Add a card and this updates automatically.</div>`;
+
+    const total = ccBillCards.reduce((s, c) => s + c.total, 0);
+    const nearest = ccBillCards.reduce((a, b) => (a.dueDays < b.dueDays ? a : b));
+    const amtLabel = `₹${total.toLocaleString('en-IN')}`;
+    const metaLabel = `${ccBillCards.length} bill${ccBillCards.length === 1 ? '' : 's'} · due in ${nearest.dueDays} day${nearest.dueDays === 1 ? '' : 's'}${anyReal ? '' : ' · sample'}`;
+
+    const homeAmt = document.getElementById('home-cc-amt');
+    const homeMeta = document.getElementById('home-cc-meta');
+    const payAmt = document.getElementById('payments-cc-amt');
+    const paySub = document.getElementById('payments-cc-sub');
+    if(homeAmt) homeAmt.textContent = amtLabel;
+    if(homeMeta) homeMeta.textContent = metaLabel;
+    if(payAmt) payAmt.textContent = amtLabel;
+    if(paySub) paySub.textContent = metaLabel;
+  }
+
+  function openCcDetail(i){
+    const c = ccBillCards[i];
+    if(!c) return;
+    document.getElementById('cc-detail-step').textContent = `${c.name} •• ${c.last4}`;
+    document.getElementById('cc-detail-total').textContent = `₹${c.total.toLocaleString('en-IN')}`;
+    document.getElementById('cc-detail-min').textContent = `₹${c.min.toLocaleString('en-IN')}`;
+    document.getElementById('cc-detail-due').textContent = c.due;
+    document.getElementById('cc-detail-coins').textContent = `+${c.coins} coins`;
+    document.getElementById('cc-detail-pay-btn').textContent = `Pay ₹${c.total.toLocaleString('en-IN')}`;
+    go('scr-cc-detail');
+  }
+
+  // ---- Home dashboard ----
+  let activeApplication = null;
+
+  function renderHomeCardsSummary(){
+    const slot = document.getElementById('home-cards-summary');
+    if(!slot) return;
+    const cCount = cardState.credit.length, dCount = cardState.debit.length;
+    if(cCount === 0 && dCount === 0){
+      slot.innerHTML = `
+        <div class="home-cards-row" onclick="showPanel('cards')">
+          <div class="cat-icon chip-cc" style="margin-bottom:0;">💳</div>
+          <div><div class="home-cards-text">No cards linked yet</div><div class="home-cards-sub">Add a card or apply for a new one</div></div>
+          <div class="chev" style="margin-left:auto;">›</div>
+        </div>`;
+      return;
+    }
+    slot.innerHTML = `
+      <div class="home-cards-row" onclick="showPanel('cards')">
+        <div class="cat-icon chip-cc" style="margin-bottom:0;">💳</div>
+        <div><div class="home-cards-text">${cCount} credit card${cCount === 1 ? '' : 's'} · ${dCount} debit card${dCount === 1 ? '' : 's'}</div><div class="home-cards-sub">Tap to manage</div></div>
+        <div class="chev" style="margin-left:auto;">›</div>
+      </div>`;
+  }
+
+  function renderHomePreapprovedBanner(){
+    const slot = document.getElementById('home-preapproved-slot');
+    if(!slot) return;
+    if(activeApplication){ slot.innerHTML = ''; return; }
+    const banks = getPreApprovedBanks();
+    slot.innerHTML = banks.length > 0
+      ? `<div class="preapproved-banner" style="cursor:pointer;" onclick="goPreApproved('home')">🎉 Pre-approved offer from ${banks.join(' & ')} — tap to apply in one step.</div>`
+      : '';
+  }
+
+  function renderHomeApplicationStatus(){
+    const slot = document.getElementById('home-application-slot');
+    if(!slot) return;
+    if(!activeApplication){ slot.innerHTML = ''; return; }
+    const a = activeApplication;
+    slot.innerHTML = `
+      <div class="section-label" style="margin-top:14px;"><span>Your card application</span></div>
+      <div class="home-app-card" onclick="applyOrigin='home'; go('scr-apply-status')">
+        <div class="home-app-top">
+          <div class="bank-badge" style="background:${a.color};">${a.bank}</div>
+          <span class="odds-badge ${a.isPre ? 'odds-preapproved' : 'odds-high'}">${a.progress}% complete</span>
+        </div>
+        <div class="home-app-name">${a.card}</div>
+        <div class="home-app-step">${a.stepTitle}</div>
+        <div class="progress-track" style="margin-top:10px;"><div class="progress-fill" style="width:${a.progress}%;"></div></div>
+        <div class="home-app-cta">View application status ›</div>
+      </div>`;
+  }
+
+  function showPanel(name){
+    ['home','payments','cards','rewards','account'].forEach(p => {
+      document.getElementById('panel-' + p).classList.toggle('active', p === name);
+      document.getElementById('tab-' + p).classList.toggle('active', p === name);
+    });
+    document.getElementById('app').querySelector('.home-content').scrollTop = 0;
+  }
+
+  // ---- Real-time greeting, based on the device's local clock (works across timezones) ----
+  function updateGreeting(){
+    const el = document.getElementById('home-greet');
+    if(!el) return;
+    const hour = new Date().getHours();
+    let greeting;
+    if(hour < 5) greeting = 'Still up?';
+    else if(hour < 12) greeting = 'Good morning';
+    else if(hour < 17) greeting = 'Good afternoon';
+    else if(hour < 21) greeting = 'Good evening';
+    else greeting = 'Good night';
+    el.textContent = greeting;
+  }
+  updateGreeting();
+  setInterval(updateGreeting, 60000);
+
+  // ---- Loans: data-driven list + link-a-loan flow (bank verification, like cards) ----
+  let loanSeq = 0;
+  const loanState = [
+    { id: ++loanSeq, type: 'Home loan', icon: '🏠', bank: 'HDFC Bank', account: '•• 8821', emi: 24600, emiLabel: 'EMI 14 of 180', dueLabel: 'Due in 3 days', dueDate: '15 Jul 2026' },
+    { id: ++loanSeq, type: 'Auto loan', icon: '🚗', bank: 'Axis Bank', account: '•• 4410', emi: 9150, emiLabel: 'EMI 8 of 60', dueLabel: 'Due in 11 days', dueDate: '23 Jul 2026' }
+  ];
+  const LOAN_TYPES = [
+    { label: 'Home loan', icon: '🏠' },
+    { label: 'Personal loan', icon: '💰' },
+    { label: 'Auto loan', icon: '🚗' },
+    { label: 'Education loan', icon: '🎓' },
+    { label: 'Gold loan', icon: '🪙' },
+    { label: 'Business loan', icon: '🏢' }
+  ];
+
+  function renderLoanList(){
+    const list = document.getElementById('loan-list');
+    if(!list) return;
+    if(loanState.length === 0){
+      list.innerHTML = `<div class="empty-note">No loans linked yet. Link one to track and pay its EMI here.</div>`;
+      return;
+    }
+    list.innerHTML = loanState.map(l => `
+      <div class="list-row" onclick="openLoanDetail(${l.id})">
+        <div class="list-icon chip-loan">${l.icon}</div>
+        <div><div class="list-name">${l.type} — ${l.bank}</div><div class="list-meta">${l.emiLabel}</div></div>
+        <div class="list-right"><div class="list-amt">₹${l.emi.toLocaleString('en-IN')}</div><div class="list-due">${l.dueLabel}</div></div>
+        <div class="chev">›</div>
+      </div>
+    `).join('');
+  }
+
+  function openLoanDetail(id){
+    const loan = loanState.find(l => l.id === id);
+    if(!loan) return;
+    document.getElementById('loan-detail-step').textContent = `${loan.type} — ${loan.bank}`;
+    document.getElementById('loan-detail-emi').textContent = `₹${loan.emi.toLocaleString('en-IN')}`;
+    document.getElementById('loan-detail-bank').textContent = loan.bank;
+    document.getElementById('loan-detail-account').textContent = loan.account;
+    document.getElementById('loan-detail-due').textContent = loan.dueDate;
+    document.getElementById('loan-detail-pay-btn').textContent = `Pay ₹${loan.emi.toLocaleString('en-IN')}`;
+    go('scr-loan-detail');
+  }
+
+  function openLoanForm(){
+    const list = document.getElementById('loan-list');
+    const uid = 'loan-form-' + (++loanSeq);
+    const typeOptions = LOAN_TYPES.map(t => `<option value="${t.label}">${t.label}</option>`).join('');
+    const bankOptions = BANK_OPTIONS.map(b => `<option value="${b}">${b}</option>`).join('');
+
+    const form = document.createElement('div');
+    form.className = 'mini-form';
+    form.id = uid;
+    form.innerHTML = `
+      <div class="field"><div class="field-label">Loan type</div><select class="input" id="${uid}-type">${typeOptions}</select></div>
+      <div class="field"><div class="field-label">Lender</div><select class="input" id="${uid}-bank">${bankOptions}</select></div>
+      <div class="field"><div class="field-label">Loan account number</div><input class="input" id="${uid}-account" placeholder="e.g. HL2209884471"></div>
+      <div class="mini-row">
+        <div class="field"><div class="field-label">EMI amount</div><input class="input" id="${uid}-emi" placeholder="e.g. 18500"></div>
+        <div class="field"><div class="field-label">Next due date</div><input class="input" id="${uid}-due" placeholder="e.g. 28 Jul 2026"></div>
+      </div>
+      <div class="btn btn-primary" style="margin-top:2px;" onclick="verifyAndLinkLoan('${uid}')">Verify with lender & link</div>
+    `;
+    list.appendChild(form);
+  }
+
+  function verifyAndLinkLoan(uid){
+    const form = document.getElementById(uid);
+    const type = document.getElementById(uid + '-type').value;
+    const bank = document.getElementById(uid + '-bank').value;
+    const account = document.getElementById(uid + '-account').value || '•• 0000';
+    const emiRaw = document.getElementById(uid + '-emi').value;
+    const due = document.getElementById(uid + '-due').value || 'Due date pending';
+    const emi = parseInt(emiRaw.replace(/[^0-9]/g, ''), 10) || 0;
+    const typeMeta = LOAN_TYPES.find(t => t.label === type) || LOAN_TYPES[0];
+
+    form.innerHTML = `<div class="hint"><span class="checking-tag"><span class="pulse" style="width:5px;height:5px;"></span>Verifying loan account with ${bank}…</span></div>`;
+
+    setTimeout(() => {
+      loanState.push({
+        id: ++loanSeq,
+        type,
+        icon: typeMeta.icon,
+        bank,
+        account: '•• ' + account.slice(-4),
+        emi,
+        emiLabel: 'Linked just now',
+        dueLabel: due,
+        dueDate: due
+      });
+      renderLoanList();
+    }, 900);
+  }
+
+  function pay(kind){
+    const subs = {
+      cc: 'Your credit card bill has been paid. Coins have been added to your account.',
+      utility: 'Your electricity bill has been paid and BESCOM has been notified.',
+      loan: 'Your EMI has been paid. Your repayment history has been updated.',
+      upi: 'Your UPI payment has been sent successfully.'
+    };
+    document.getElementById('success-sub').textContent = subs[kind] || 'Your payment has been processed.';
+    go('scr-success');
+  }
+
+  // ---- UPI quick action (Home) vs full UPI menu, with context-aware back ----
+  let upiEntry = 'menu';
+
+  function goUpiScan(entry){
+    upiEntry = entry;
+    go('scr-upi-scan');
+  }
+
+  function goUpiScanBack(){
+    if(upiEntry === 'home'){ go('scr-home'); showPanel('home'); }
+    else { go('scr-pay-upi'); }
+  }
+
+  // ---- UPI PIN, card selection, and settings ----
+  let upiPinSet = false;
+  let upiPin = '';
+  let selectedUpiCard = null;
+  let pinFlowContext = 'payment';
+
+  function getAllCards(){
+    return [
+      ...cardState.credit.map(c => ({ ...c, type: 'credit' })),
+      ...cardState.debit.map(c => ({ ...c, type: 'debit' }))
+    ];
+  }
+
+  function openUpiSettings(){
+    renderUpiSettingsCards();
+    updatePinRowLabel();
+    go('scr-upi-settings');
+  }
+
+  function renderUpiSettingsCards(){
+    const slot = document.getElementById('upi-settings-cards');
+    const all = getAllCards();
+    if(all.length === 0){
+      slot.innerHTML = `<div class="empty-note">No cards linked yet. Add a card from the Cards tab to enable it for UPI.</div>`;
+      return;
+    }
+    slot.innerHTML = all.map(c => `
+      <div class="upi-settings-row">
+        <div class="cat-icon ${c.type === 'credit' ? 'chip-cc' : 'chip-upi'}" style="margin-bottom:0;">${c.type === 'credit' ? '💳' : '🏧'}</div>
+        <div><div class="home-cards-text">${c.bank} •• ${c.last4}</div><div class="home-cards-sub">${c.type === 'credit' ? 'Credit' : 'Debit'} card</div></div>
+        <div class="toggle-switch ${c.upiEnabled ? 'on' : ''}" onclick="toggleUpiEnabled('${c.type}', ${c.id})"></div>
+      </div>
+    `).join('');
+  }
+
+  function toggleUpiEnabled(type, id){
+    const card = cardState[type].find(c => c.id === id);
+    if(!card) return;
+    card.upiEnabled = !card.upiEnabled;
+    renderUpiSettingsCards();
+    renderCards();
+  }
+
+  function updatePinRowLabel(){
+    const title = document.getElementById('upi-pin-row-title');
+    const sub = document.getElementById('upi-pin-row-sub');
+    if(upiPinSet){
+      title.textContent = 'Reset UPI PIN';
+      sub.textContent = 'Change the PIN used to authorise UPI payments';
+    } else {
+      title.textContent = 'Set UPI PIN';
+      sub.textContent = 'Required before making any UPI payment';
+    }
+  }
+
+  function openPinSettings(){
+    pinFlowContext = 'settings';
+    updateSetPinScreenLabels();
+    clearPinBoxes(['setpin-1','setpin-2','setpin-3','setpin-4','setpin-c1','setpin-c2','setpin-c3','setpin-c4']);
+    document.getElementById('upi-set-pin-error').style.display = 'none';
+    go('scr-upi-set-pin');
+  }
+
+  function updateSetPinScreenLabels(){
+    const stepEl = document.getElementById('upi-set-pin-step');
+    const titleEl = document.getElementById('upi-set-pin-title');
+    const subEl = document.getElementById('upi-set-pin-sub');
+    if(upiPinSet){
+      stepEl.textContent = 'Reset UPI PIN';
+      titleEl.textContent = 'Reset your UPI PIN';
+      subEl.textContent = "Choose a new 4-digit PIN. You'll use this for every UPI payment going forward.";
+    } else {
+      stepEl.textContent = 'Set UPI PIN';
+      titleEl.textContent = 'Set your UPI PIN';
+      subEl.textContent = "You'll need this every time you pay with UPI. Choose 4 digits you'll remember.";
+    }
+  }
+
+  function clearPinBoxes(ids){
+    ids.forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+  }
+
+  function goUpiPinBack(){
+    if(pinFlowContext === 'payment'){ go('scr-upi-select-card'); }
+    else { go('scr-upi-settings'); }
+  }
+
+  function readPinBoxes(ids){
+    return ids.map(id => document.getElementById(id).value || '').join('');
+  }
+
+  function submitSetUpiPin(){
+    const pin1 = readPinBoxes(['setpin-1','setpin-2','setpin-3','setpin-4']);
+    const pin2 = readPinBoxes(['setpin-c1','setpin-c2','setpin-c3','setpin-c4']);
+    const errorEl = document.getElementById('upi-set-pin-error');
+    if(pin1.length < 4 || pin1 !== pin2){
+      errorEl.style.display = 'block';
+      return;
+    }
+    errorEl.style.display = 'none';
+    upiPin = pin1;
+    upiPinSet = true;
+    updatePinRowLabel();
+
+    if(pinFlowContext === 'payment'){
+      renderUpiConfirmDetails();
+      go('scr-upi-confirm');
+    } else {
+      renderUpiSettingsCards();
+      go('scr-upi-settings');
+    }
+  }
+
+  function goUpiCardSelect(){
+    selectedUpiCard = null;
+    document.getElementById('upi-card-continue').classList.add('btn-disabled');
+    renderUpiCardOptions();
+    go('scr-upi-select-card');
+  }
+
+  function renderUpiCardOptions(){
+    const slot = document.getElementById('upi-card-options');
+    const eligible = getAllCards().filter(c => c.upiEnabled);
+    if(eligible.length === 0){
+      slot.innerHTML = `
+        <div class="empty-note">No cards enabled for UPI payments yet.</div>
+        <div class="add-card-btn" onclick="go('scr-pay-upi'); openUpiSettings();">Manage UPI settings</div>`;
+      return;
+    }
+    slot.innerHTML = eligible.map(c => `
+      <div class="upi-card-option" data-type="${c.type}" data-id="${c.id}" data-last4="${c.last4}" data-bank="${c.bank}" onclick="selectUpiCard(this)">
+        <div class="cat-icon ${c.type === 'credit' ? 'chip-cc' : 'chip-upi'}" style="margin-bottom:0;">${c.type === 'credit' ? '💳' : '🏧'}</div>
+        <div><div class="home-cards-text">${c.bank} •• ${c.last4}</div><div class="home-cards-sub">${c.type === 'credit' ? 'Credit' : 'Debit'} card</div></div>
+        <div class="upi-card-radio"></div>
+      </div>
+    `).join('');
+  }
+
+  function selectUpiCard(el){
+    el.parentElement.querySelectorAll('.upi-card-option').forEach(o => o.classList.remove('selected'));
+    el.classList.add('selected');
+    selectedUpiCard = { type: el.dataset.type, id: el.dataset.id, last4: el.dataset.last4, bank: el.dataset.bank };
+    document.getElementById('upi-card-continue').classList.remove('btn-disabled');
+  }
+
+  function afterUpiCardSelected(){
+    if(!selectedUpiCard) return;
+    if(!upiPinSet){
+      pinFlowContext = 'payment';
+      updateSetPinScreenLabels();
+      clearPinBoxes(['setpin-1','setpin-2','setpin-3','setpin-4','setpin-c1','setpin-c2','setpin-c3','setpin-c4']);
+      document.getElementById('upi-set-pin-error').style.display = 'none';
+      go('scr-upi-set-pin');
+    } else {
+      document.getElementById('upi-enter-pin-sub').textContent = `Paying via ${selectedUpiCard.bank} •• ${selectedUpiCard.last4}`;
+      clearPinBoxes(['enterpin-1','enterpin-2','enterpin-3','enterpin-4']);
+      document.getElementById('upi-enter-pin-error').style.display = 'none';
+      go('scr-upi-enter-pin');
+    }
+  }
+
+  function submitEnterUpiPin(){
+    const entered = readPinBoxes(['enterpin-1','enterpin-2','enterpin-3','enterpin-4']);
+    const errorEl = document.getElementById('upi-enter-pin-error');
+    if(entered.length < 4 || entered !== upiPin){
+      errorEl.style.display = 'block';
+      return;
+    }
+    errorEl.style.display = 'none';
+    renderUpiConfirmDetails();
+    go('scr-upi-confirm');
+  }
+
+  function renderUpiConfirmDetails(){
+    if(!selectedUpiCard) return;
+    document.getElementById('confirm-card').textContent = `${selectedUpiCard.bank} •• ${selectedUpiCard.last4}`;
+  }
+
+  // ---- New credit card application flow ----
+  let selectedOffer = null;
+
+  function setEmployment(type){
+    document.getElementById('emp-salaried').classList.toggle('active', type === 'salaried');
+    document.getElementById('emp-self').classList.toggle('active', type === 'self');
+    document.getElementById('fields-salaried').style.display = type === 'salaried' ? 'block' : 'none';
+    document.getElementById('fields-self').style.display = type === 'self' ? 'block' : 'none';
+  }
+
+  function refreshOffersScreen(){
+    const preBanks = getPreApprovedBanks();
+    const list = document.querySelector('#scr-apply-offers .content');
+    const cards = Array.from(document.querySelectorAll('#scr-apply-offers .offer-card2'));
+    cards.forEach(el => {
+      const fullBank = BANK_CODE_TO_FULL[el.dataset.bank];
+      const badge = el.querySelector('.odds-badge');
+      const isPre = preBanks.includes(fullBank);
+      el.classList.toggle('preapproved-offer', isPre);
+      if(isPre){
+        badge.textContent = 'Pre-approved · instant approval';
+        badge.className = 'odds-badge odds-preapproved';
+        list.insertBefore(el, list.querySelector('.offer-card2'));
+      } else {
+        const odds = parseInt(el.dataset.odds, 10);
+        badge.textContent = odds + '% approval odds';
+        badge.className = 'odds-badge ' + (odds >= 85 ? 'odds-high' : odds >= 65 ? 'odds-mid' : 'odds-low');
+      }
+    });
+  }
+
+  function selectOffer(el){
+    el.parentElement.querySelectorAll('.offer-card2').forEach(o => o.classList.remove('selected'));
+    el.classList.add('selected');
+    selectedOffer = {
+      bank: el.dataset.bank,
+      color: el.dataset.color,
+      card: el.dataset.card,
+      fee: el.dataset.fee,
+      limit: el.dataset.limit,
+      benefit: el.dataset.benefit,
+      odds: el.dataset.odds,
+      preApproved: el.classList.contains('preapproved-offer')
+    };
+  }
+
+  function goReview(){
+    if(!selectedOffer){
+      selectOffer(document.querySelector('.offer-card2.selected') || document.querySelector('.offer-card2'));
+    }
+    const badge = document.getElementById('review-bank-badge');
+    badge.textContent = selectedOffer.bank;
+    badge.style.background = selectedOffer.color;
+    document.getElementById('review-card-name').textContent = selectedOffer.card;
+    document.getElementById('review-limit').textContent = selectedOffer.limit;
+    document.getElementById('review-fee').textContent = selectedOffer.fee;
+    const note = document.getElementById('review-preapproved-note');
+    note.innerHTML = selectedOffer.preApproved
+      ? `<div class="preapproved-banner">Pre-approved based on your relationship with ${BANK_CODE_TO_FULL[selectedOffer.bank] || selectedOffer.bank} — approval will be instant, no manual bank review.</div>`
+      : '';
+    go('scr-apply-review');
+  }
+
+  function toggleConsent(id){
+    document.getElementById(id).classList.toggle('checked');
+    const bothChecked = document.getElementById('consent-1').classList.contains('checked')
+      && document.getElementById('consent-2').classList.contains('checked');
+    document.getElementById('submit-app-btn').classList.toggle('btn-disabled', !bothChecked);
+  }
+
+  function submitApplication(){
+    const bankFull = BANK_CODE_TO_FULL[selectedOffer.bank] || selectedOffer.bank;
+    const badge = document.getElementById('status-bank-badge');
+    badge.textContent = selectedOffer.bank;
+    badge.style.background = selectedOffer.color;
+    document.getElementById('status-card-name').textContent = selectedOffer.card;
+    document.getElementById('status-appid').textContent = 'LN' + Math.floor(100000 + Math.random() * 900000);
+
+    const isPre = !!selectedOffer.preApproved;
+    document.getElementById('status-eta-badge').textContent = isPre ? 'ETA 1–2 days' : (selectedOffer.odds >= 85 ? 'ETA 2–3 days' : 'ETA 4–6 days');
+
+    const preBanner = document.getElementById('status-preapproved-banner');
+    const fillEl = document.getElementById('status-progress-fill');
+    const stepFill = document.getElementById('stepper-fill');
+    const hint = document.getElementById('status-progress-hint');
+    const c3 = document.getElementById('step-circle-3'), l3 = document.getElementById('step-label-3');
+    const c4 = document.getElementById('step-circle-4'), l4 = document.getElementById('step-label-4');
+    const dTitle = document.getElementById('step-detail-title'), dSub = document.getElementById('step-detail-sub');
+    const logApproval = document.getElementById('log-approval-time'), logDispatch = document.getElementById('log-dispatch-time');
+
+    if(isPre){
+      preBanner.innerHTML = `<div class="preapproved-banner">Approved automatically — this bank confirmed your pre-approved offer, so no manual review was needed.</div>`;
+      fillEl.style.width = '78%'; stepFill.style.width = '78%';
+      hint.textContent = '3 of 4 steps complete';
+      c3.className = 'step-circle done'; c3.textContent = '✓'; l3.className = 'step-label';
+      c4.className = 'step-circle active'; c4.textContent = '📦'; l4.className = 'step-label active';
+      dTitle.textContent = 'Card approved — preparing dispatch';
+      dSub.textContent = `Approved instantly using your pre-approved offer with ${bankFull}. No manual bank review was required.`;
+      logApproval.textContent = 'Approved instantly';
+      logDispatch.textContent = 'Preparing';
+    } else {
+      preBanner.innerHTML = '';
+      fillEl.style.width = '45%'; stepFill.style.width = '55%';
+      hint.textContent = '2 of 4 steps complete';
+      c3.className = 'step-circle active'; c3.textContent = '🏦'; l3.className = 'step-label active';
+      c4.className = 'step-circle pending'; c4.textContent = '4'; l4.className = 'step-label';
+      dTitle.textContent = 'Issuer bank approval';
+      dSub.textContent = "In progress · usually under 24 hours. We'll notify you the moment there's an update — no need to check back.";
+      logApproval.textContent = 'In progress';
+      logDispatch.textContent = 'Pending';
+    }
+
+    activeApplication = {
+      bank: selectedOffer.bank,
+      color: selectedOffer.color,
+      card: selectedOffer.card,
+      isPre: isPre,
+      progress: isPre ? 78 : 45,
+      stepTitle: isPre ? 'Card approved — preparing dispatch' : 'Issuer bank approval in progress'
+    };
+    renderHomeApplicationStatus();
+    renderHomePreapprovedBanner();
+    document.getElementById('apply-status-back-btn').textContent = applyOrigin === 'home' ? 'Back to Home' : 'Back to Cards';
+
+    draftApplication = null;
+    updateApplyTile();
+    go('scr-apply-status');
+  }
+
+  // ---- Save now, submit later ----
+  let draftApplication = null;
+  const stepLabels = {
+    'scr-apply-start': 'Getting started',
+    'scr-apply-kyc': 'Personal details',
+    'scr-apply-income': 'Income & employment',
+    'scr-apply-offers': 'Choosing a card',
+    'scr-apply-review': 'Review & submit'
+  };
+
+  function saveForLater(screenId){
+    draftApplication = { screenId };
+    updateApplyTile();
+    go('scr-home');
+    showPanel('cards');
+  }
+
+  let fastTrackMode = false;
+  let applyOrigin = 'cards';
+
+  function goApply(origin){
+    applyOrigin = origin || 'cards';
+    fastTrackMode = false;
+    if(draftApplication){ go(draftApplication.screenId); return; }
+    refreshApplyStartNote();
+    go('scr-apply-start');
+  }
+
+  function goPreApproved(origin){
+    applyOrigin = origin || 'cards';
+    fastTrackMode = true;
+    refreshOffersScreen();
+    document.getElementById('offers-step-label').textContent = 'Pre-approved offer';
+    go('scr-apply-offers');
+  }
+
+  function goBackToApplyOrigin(){
+    go('scr-home');
+    showPanel(applyOrigin);
+  }
+
+  function goOffersBack(){
+    if(fastTrackMode){
+      fastTrackMode = false;
+      goBackToApplyOrigin();
+    } else {
+      go('scr-apply-income');
+    }
+  }
+
+  function refreshApplyStartNote(){
+    const slot = document.getElementById('preapproved-start-note');
+    if(!slot) return;
+    const banks = getPreApprovedBanks();
+    slot.innerHTML = banks.length > 0
+      ? `<div class="preapproved-banner">You have a pre-approved offer from ${banks.join(' & ')}. We'll fast-track that option when you get to card selection.</div>`
+      : '';
+  }
+
+  function updateApplyTile(){
+    const preSlot = document.getElementById('preapproved-tile-slot');
+    const icon = document.getElementById('apply-tile-icon');
+    const title = document.getElementById('apply-tile-title');
+    const sub = document.getElementById('apply-tile-sub');
+
+    if(draftApplication){
+      preSlot.innerHTML = '';
+      icon.textContent = '↻';
+      title.textContent = 'Resume your application';
+      sub.textContent = `Paused at "${stepLabels[draftApplication.screenId] || 'In progress'}" · tap to continue`;
+      return;
+    }
+
+    const banks = getPreApprovedBanks();
+    if(banks.length > 0){
+      const label = banks.length === 1 ? `Pre-approved offer from ${banks[0]}` : `You have ${banks.length} pre-approved offers`;
+      preSlot.innerHTML = `
+        <div class="apply-highlight" onclick="goPreApproved('cards')">
+          <div class="apply-icon">🎉</div>
+          <div>
+            <div class="apply-title">${label}</div>
+            <div class="apply-sub">Skip straight to card selection · instant approval</div>
+          </div>
+          <div class="chev">›</div>
+        </div>`;
+      icon.textContent = '+';
+      title.textContent = 'Apply with a different bank';
+      sub.textContent = 'No pre-approval needed there yet · real-time eligibility check';
+    } else {
+      preSlot.innerHTML = '';
+      icon.textContent = '+';
+      title.textContent = 'Apply for a new credit card';
+      sub.textContent = "Pre-filled from your profile · decision in minutes";
+    }
+  }
+
+  renderCards();
+  renderHomePreapprovedBanner();
+  renderAccountMfaRow();
+  renderLoanList();
+</script>
+
+</body>
+
+</html>
